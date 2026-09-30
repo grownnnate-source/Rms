@@ -2,7 +2,7 @@ import jwt from 'jsonwebtoken';
 import User from '../models/User.js';
 
 /**
- * @description Verifies JWT in Authorization header and attaches active user to req.user
+ * @description Verifies JWT in Authorization header and attaches active user to req.user.
  */
 export async function protect(req, res, next) {
   let token;
