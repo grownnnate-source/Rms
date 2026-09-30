@@ -56,7 +56,7 @@ CLIENT_URL=https://rms-chi-dusky.vercel.app
 
 ---
 
-## 💻 Local Development
+## 💻 Local Development.
 
 1. **Install Dependencies**:
    ```bash
