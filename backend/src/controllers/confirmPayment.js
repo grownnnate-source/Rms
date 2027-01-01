@@ -4,6 +4,14 @@ import Payment from '../models/Payment.js';
 
 // The provider can return an unpaid checkout as an HTTP error. Only treat
 // explicit transaction responses as unpaid, never an outage or key failure.
+export function chapaHeaders() {
+  return {
+    Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY?.trim()}`,
+    Accept: 'application/json',
+    'Content-Type': 'application/json'
+  };
+}
+
 function verificationError(error) {
   const { status, data } = error.response || {};
   const message = typeof data?.message === 'string' ? data.message : '';
@@ -12,7 +20,11 @@ function verificationError(error) {
     return { code: 202, reason: 'awaiting_payment' };
   }
   // Expose only categories to authenticated staff. Provider bodies can contain private data.
-  const reason = /ip address|whitelist|allowlist/i.test(message) ? 'ip_restricted'
+  const reason = [401, 403].includes(status) && /^CHAPUBK/i.test(process.env.CHAPA_SECRET_KEY?.trim())
+    ? 'secret_key_required'
+    : /test.*live|live.*test/i.test(message) ? 'mode_mismatch'
+    : /public key|public api key/i.test(message) ? 'secret_key_required'
+    : /ip address|whitelist|allowlist/i.test(message) ? 'ip_restricted'
     : /permission|privilege|scope|not allowed|access to/i.test(message) ? 'permission_required'
     : /api key|secret key|credential/i.test(message) ? 'key_rejected'
     : typeof data === 'string' && /<html|<!doctype/i.test(data) ? 'gateway_response'
@@ -64,19 +76,21 @@ async function verifyAndRecord(payment, io) {
       let result;
       try {
         result = await axios.get(`${CHAPA_API_URL}/transaction/verify/${encodeURIComponent(txRef)}`, {
-          headers: {
-            Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}`,
-            Accept: 'application/json',
-            'Content-Type': 'application/json'
-          },
+          headers: chapaHeaders(),
           timeout: 8000
         });
       } catch (error) {
         return verificationError(error);
       }
       const details = result.data?.data;
+      if (details?.status === 'pending' || details?.status === 'processing') {
+        return { code: 202, reason: 'processing' };
+      }
+      if (details?.status === 'failed' || details?.status === 'expired') {
+        return { code: 202, reason: 'retry_checkout' };
+      }
       if (result.data?.status !== 'success' || details?.status !== 'success') {
-        return { code: 202, reason: 'awaiting_payment' };
+        return { code: 503, reason: 'unexpected_response' };
       }
       if (details.tx_ref !== txRef || details.currency !== currency ||
           !['number', 'string'].includes(typeof details.amount) ||

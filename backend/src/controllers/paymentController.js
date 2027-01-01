@@ -3,7 +3,7 @@ import axios from 'axios';
 import QRCode from 'qrcode';
 import Order from '../models/Order.js';
 import Payment from '../models/Payment.js';
-import { CHAPA_API_URL, confirmPayment, watchCheckout } from './confirmPayment.js';
+import { CHAPA_API_URL, chapaHeaders, confirmPayment, watchCheckout } from './confirmPayment.js';
 
 function callbackUrl(txRef) {
   const base = process.env.PUBLIC_BACKEND_URL || process.env.RENDER_EXTERNAL_URL ||
@@ -82,8 +82,13 @@ export async function initializePayment(req, res) {
         }
         // A verification outage must never create a second transaction. The
         // original hosted page can still be opened during its retry window.
-        if (pendingLink && ((prior.code === 503 && age < 60 * 60 * 1000) ||
-            (prior.code === 202 && age < 5 * 60 * 1000))) return await resume();
+        if (pendingLink && age < 60 * 60 * 1000 && (prior.code === 503 ||
+            prior.reason === 'processing' || (prior.reason === 'awaiting_payment' && age < 5 * 60 * 1000))) {
+          return await resume();
+        }
+        if (prior.reason === 'processing') {
+          return res.status(409).json({ success: false, message: 'Chapa is processing this payment. Check again shortly.' });
+        }
         if (prior.code !== 202) {
           return res.status(prior.code).json({ success: false,
             message: 'Cannot verify the previous Chapa checkout. Review it before taking another payment.' });
@@ -112,9 +117,7 @@ export async function initializePayment(req, res) {
             last_name: 'Customer'
           },
           {
-            headers: {
-              Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}`
-            },
+            headers: chapaHeaders(),
             timeout: 12000
           }
         );
@@ -197,9 +200,11 @@ export async function verifyPayment(req, res) {
   res.set('Cache-Control', 'no-store');
   const { code, order, payment, reason, providerStatus } = await confirmPayment(req.params.txRef, req.io, req.query.simulate === 'true');
   if (code !== 200) {
-    const message = code === 503
-      ? 'Chapa verification is unavailable. Check again before taking another payment.'
-      : 'Payment has not been confirmed.';
+    const message = providerStatus === 401 || providerStatus === 403
+      ? 'Chapa denied verification. Ask the manager to check the payment key before taking another payment.'
+      : code === 503
+        ? 'Chapa verification is unavailable. Check again before taking another payment.'
+        : 'Payment has not been confirmed.';
     return res.status(code).json({ success: false, message, reason, providerStatus });
   }
   return res.json({ success: true, order, payment });

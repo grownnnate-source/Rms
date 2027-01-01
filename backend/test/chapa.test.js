@@ -182,6 +182,25 @@ test('Chapa checkout and server confirmation with an isolated provider stub', as
     assert.notEqual(await checkout(order), ref);
   });
 
+  await t.test('a rejected public key is diagnosed without exposing credentials or replacing the order', async () => {
+    const { order, ref } = await start(109);
+    const original = process.env.CHAPA_SECRET_KEY;
+    try {
+      process.env.CHAPA_SECRET_KEY = 'CHAPUBK_TEST-' + randomUUID();
+      results.set(ref, Object.assign(new Error(), {
+        response: { status: 403, data: { message: 'Denied ' + process.env.CHAPA_SECRET_KEY } }
+      }));
+      const response = await fetch(base + '/verify/' + ref, { headers: { authorization: 'Bearer ' + token } });
+      assert.equal(response.status, 503);
+      const detail = await response.json();
+      assert.equal(detail.reason, 'secret_key_required');
+      assert.ok(!JSON.stringify(detail).includes(process.env.CHAPA_SECRET_KEY));
+      assert.equal((await Order.findById(order.id)).status, 'PAYMENT_PENDING');
+    } finally {
+      process.env.CHAPA_SECRET_KEY = original;
+    }
+  });
+
   await t.test('a late notification cannot pay a cancelled order', async () => {
     const { order, ref } = await start(104);
     await Order.updateOne({ _id: order.id }, { status: 'CANCELLED' });
