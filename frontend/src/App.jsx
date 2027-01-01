@@ -1,6 +1,5 @@
 import { useState, useEffect, useMemo, useCallback } from "react";
 import { Routes, Route, useLocation, useNavigate, Navigate } from "react-router";
-import { IceCream } from "lucide-react";
 import * as api from "./lib/axios";
 import { socket } from "./lib/axios";
 import { normalizeProduct, normalizeOrder, upsertOrder, computeChartData, addToCart, updateCartQty, formatOrderItems } from "./lib/dataUtils";
@@ -188,9 +187,9 @@ export default function App() {
     return (
       <div className="min-h-screen flex flex-col items-center justify-center bg-[#FFF9F2] text-[#5A3E36]">
         <div className="w-14 h-14 rounded-2xl bg-[#5A3E36] text-[#FFF9F2] flex items-center justify-center shadow-md animate-pulse mb-3">
-          <IceCream className="w-7 h-7 text-[#F58FA3]" />
+          <img src="/frostline.svg" alt="" className="w-full h-full" />
         </div>
-        <p className="font-bold text-sm tracking-wide text-[#5A3E36]">Campus Scoop POS</p>
+        <p className="font-bold text-sm tracking-wide text-[#5A3E36]">Frostline POS</p>
         <p className="text-xs text-[#78716C] mt-1">Verifying staff terminal session...</p>
       </div>
     );

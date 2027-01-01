@@ -1,3 +1,4 @@
+import { api } from "../../lib/axios";
 import { useState } from "react";
 import { Key, CreditCard, Store, Check, X } from "lucide-react";
 
@@ -60,16 +61,16 @@ export const ManagerSettingsTab = ({ staff = [], onUpdateStaffPin }) => {
         <div className="flex items-center gap-2"><CreditCard className="w-5 h-5 text-[#0052FF]" /><div><h3 className="font-bold text-sm text-[#5A3E36]">Chapa Gateway & Bank Integration</h3><p className="text-xs text-[#78716C]">Ethiopian Telebirr, CBE Birr, and Visa/Mastercard settlement channel</p></div></div>
         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
           <div><label className="block text-xs font-bold text-[#5A3E36] mb-1">Chapa Public Key</label><input type="text" readOnly value="CHASECK_TEST-384920412849102" className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-stone-50 border border-stone-300 text-stone-700" /></div>
-          <div><label className="block text-xs font-bold text-[#5A3E36] mb-1">Webhook Receiver URL</label><input type="text" readOnly value="https://campus-scoop.edu.et/api/chapa/webhook" className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-stone-50 border border-stone-300 text-stone-700" /></div>
+          <div><label className="block text-xs font-bold text-[#5A3E36] mb-1">Webhook Receiver URL</label><input type="text" readOnly value={`${api.defaults.baseURL}/payments/webhook`} className="w-full px-3 py-2 text-xs font-mono rounded-xl bg-stone-50 border border-stone-300 text-stone-700" /></div>
         </div>
       </div>
 
       <div className="bg-white p-5 rounded-2xl border border-[#5A3E36]/10 shadow-xs space-y-4">
-        <div className="flex items-center gap-2"><Store className="w-5 h-5 text-[#5A3E36]" /><div><h3 className="font-bold text-sm text-[#5A3E36]">Campus Store Parameters</h3><p className="text-xs text-[#78716C]">Tax rate, currency unit and physical terminal identity</p></div></div>
+        <div className="flex items-center gap-2"><Store className="w-5 h-5 text-[#5A3E36]" /><div><h3 className="font-bold text-sm text-[#5A3E36]">Frostline store settings</h3><p className="text-xs text-[#78716C]">Tax rate, currency unit and physical terminal identity</p></div></div>
         <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 text-xs">
           {[
             { label: "Currency Unit", val: "ETB (Ethiopian Birr)" },
-            { label: "Student Campus VAT", val: "15.0% flat" },
+            { label: "VAT", val: "15.0% flat" },
             { label: "Thermal Printer Protocol", val: "ESC/POS 80mm Standard" }
           ].map((item, idx) => (
             <div key={idx} className="p-3 rounded-xl bg-[#FFF9F2] border border-[#5A3E36]/10">

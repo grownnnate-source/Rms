@@ -6,12 +6,12 @@ export const ReceiptModal = ({ order, onClose }) => {
 
   const handleCopyText = () => {
     const textLines = [
-      "================================\n     CAMPUS SCOOP GELATO        \n  University Student Center L1  \n   Tel: +251 91 122 3344        \n================================",
+      "================================\n        FROSTLINE GELATO        \n  University Student Center L1  \n   Tel: +251 91 122 3344        \n================================",
       `Order #: #${order.orderNumber}\nDate: ${order.createdAt}\nServer: ${order.serverName}\nCashier: ${order.cashierName || "Counter Cashier"}`,
       "--------------------------------",
       ...order.items.map((i) => `${i.name} (x${i.quantity}) - ${i.totalItemPrice} ETB`),
       "--------------------------------",
-      `Subtotal: ${order.subtotal} ETB\nCampus Tax: ${order.tax} ETB\nTOTAL: ${order.total} ETB\nSTATUS: ${order.status}\nMETHOD: ${order.paymentMethod}\nREF: ${order.chapaTxRef}`,
+      `Subtotal: ${order.subtotal} ETB\nVAT (15%): ${order.tax} ETB\nTOTAL: ${order.total} ETB\nSTATUS: ${order.status}\nMETHOD: ${order.paymentMethod}\nREF: ${order.chapaTxRef}`,
       "================================\nThank you for your sweet visit! \n================================"
     ].join("\n");
     navigator.clipboard?.writeText(textLines);
@@ -30,7 +30,7 @@ export const ReceiptModal = ({ order, onClose }) => {
         <div className="p-6 overflow-y-auto bg-stone-100 flex justify-center">
           <div id="printable-receipt" className="w-full max-w-[340px] bg-white p-6 shadow-sm border border-stone-300 font-mono text-xs text-stone-900 rounded-sm space-y-3 leading-relaxed">
             <div className="text-center pb-3 border-b border-dashed border-stone-400 space-y-1">
-              <h2 className="font-bold text-sm tracking-wider text-black">CAMPUS SCOOP GELATO</h2>
+              <h2 className="font-bold text-sm tracking-wider text-black">FROSTLINE GELATO</h2>
               <p className="text-[11px] text-stone-600">University Student Center, Level 1</p>
               <p className="text-[10px] text-stone-500">TIN: 0094821034 &bull; Tel: +251 91 122 3344</p>
               <div className="pt-1 text-[11px] font-bold">{order.paymentMethod === "DEMO" ? "DEMO RECEIPT • NO MONEY TRANSFERRED" : "CASH REGISTER RECEIPT"}</div>
@@ -56,7 +56,7 @@ export const ReceiptModal = ({ order, onClose }) => {
 
             <div className="space-y-1 pt-1 border-b border-dashed border-stone-400 pb-2 text-[11px]">
               <div className="flex justify-between"><span>SUBTOTAL:</span><span>{order.subtotal} ETB</span></div>
-              <div className="flex justify-between"><span>CAMPUS VAT (15%):</span><span>{order.tax} ETB</span></div>
+              <div className="flex justify-between"><span>VAT (15%):</span><span>{order.tax} ETB</span></div>
               <div className="flex justify-between text-base font-black text-black pt-1 border-t border-stone-200"><span>TOTAL AMOUNT:</span><span>{order.total} ETB</span></div>
             </div>
 

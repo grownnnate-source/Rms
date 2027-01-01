@@ -15,11 +15,11 @@ export const Navbar = ({ activeStaffName = "Staff User", currentUser, connected,
       <div className="max-w-7xl mx-auto flex items-center justify-between gap-3">
         <div className="flex items-center gap-3">
           <div className="w-10 h-10 rounded-xl bg-[#5A3E36] text-[#FFF9F2] flex items-center justify-center shadow-sm">
-            <IceCream className="w-5 h-5 text-[#F58FA3]" />
+            <img src="/frostline.svg" alt="" className="w-full h-full" />
           </div>
           <div>
             <div className="flex items-center gap-2">
-              <span className="font-bold text-lg tracking-tight text-[#5A3E36]">Campus Scoop</span>
+              <span className="font-black text-xl tracking-tight text-[#5A3E36]">Frostline</span>
               {connected && <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-[#65A30D]/15 text-[#4D7C0F]">
                 <span className="w-1.5 h-1.5 rounded-full bg-[#65A30D] mr-1.5 animate-pulse" />Live orders
               </span>}

@@ -1,4 +1,4 @@
-# Campus Scoop POS & Restaurant Management System (RMS)
+# Frostline POS & Restaurant Management System (RMS)
 
 **HCI assignment branch** · [Assessment, course slide references and three-person demonstration](HCI-REVIEW.md)
 

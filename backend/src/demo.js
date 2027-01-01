@@ -15,7 +15,7 @@ dotenv.config({ path: '.env.demo.local', quiet: true });
 const database = await MongoMemoryServer.create();
 Object.assign(process.env, {
   NODE_ENV: 'development',
-  MONGO_URI: database.getUri('campus_scoop_demo'),
+  MONGO_URI: database.getUri('frostline_demo'),
   JWT_SECRET: randomUUID(),
   RMS_DEMO_PAYMENTS: 'true',
   RMS_HOST: host,

@@ -1,6 +1,6 @@
-# Campus Scoop — reducing order and payment mistakes at a campus café
+# Frostline — reducing order and payment mistakes at a campus café
 
-**Assessment.** Campus Scoop is a suitable HCI prototype. During a busy break, an attendant must convey customizations to a cashier, and a manager needs to reconcile sales. A lost ticket, an incorrect quantity or an unconfirmed payment can lead to a wrong order or an incorrect sales record. The shared order number connects all three tasks.
+**Assessment.** Frostline is a suitable HCI prototype. During a busy break, an attendant must convey customizations to a cashier, and a manager needs to reconcile sales. A lost ticket, an incorrect quantity or an unconfirmed payment can lead to a wrong order or an incorrect sales record. The shared order number connects all three tasks.
 
 ## Evidence against the assignment
 

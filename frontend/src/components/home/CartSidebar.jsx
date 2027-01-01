@@ -39,7 +39,7 @@ export const CartSidebar = ({
       <div className="p-4 border-t border-[#5A3E36]/10 bg-[#FFF9F2]/60 space-y-3">
         <div className="space-y-1 text-xs">
           <div className="flex items-center justify-between text-[#78716C]"><span>Subtotal</span><span className="font-mono font-semibold text-[#5A3E36]">{subtotal} ETB</span></div>
-          <div className="flex items-center justify-between text-[#78716C]"><span>Campus VAT (15%)</span><span className="font-mono font-semibold text-[#5A3E36]">{tax} ETB</span></div>
+          <div className="flex items-center justify-between text-[#78716C]"><span>VAT (15%)</span><span className="font-mono font-semibold text-[#5A3E36]">{tax} ETB</span></div>
           <div className="flex items-center justify-between text-base font-bold pt-1.5 border-t border-[#5A3E36]/10 text-[#5A3E36]">
             <span>Total Due</span><span className="text-xl font-black text-[#5A3E36]">{total} <span className="text-xs font-semibold text-[#E85D75]">ETB</span></span>
           </div>

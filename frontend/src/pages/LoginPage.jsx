@@ -1,7 +1,7 @@
 import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router";
 import { loginWithPin } from "../lib/axios";
-import { IceCream, KeyRound, Delete, ArrowRight, AlertCircle, Radio } from "lucide-react";
+import { KeyRound, Delete, ArrowRight, AlertCircle, Radio } from "lucide-react";
 
 export const LoginPage = ({ onLoginSuccess }) => {
   const navigate = useNavigate();
@@ -57,10 +57,10 @@ export const LoginPage = ({ onLoginSuccess }) => {
         <div className="bg-gradient-to-b from-[#FFF9F2] to-[#F5ECE1] p-8 flex flex-col justify-center gap-5 border-b md:border-b-0 md:border-r border-[#5A3E36]/10">
           <div className="flex items-center gap-3">
             <div className="w-12 h-12 rounded-2xl bg-[#5A3E36] text-[#FFF9F2] flex items-center justify-center shadow-md">
-              <IceCream className="w-6 h-6 text-[#F58FA3]" />
+              <img src="/frostline.svg" alt="" className="w-full h-full" />
             </div>
             <div>
-              <h1 className="text-xl font-black text-[#5A3E36]">Campus Scoop</h1>
+              <h1 className="text-2xl tracking-tight font-black text-[#5A3E36]">Frostline</h1>
               <p className="text-xs text-[#78716C]">Staff POS Terminal</p>
             </div>
           </div>

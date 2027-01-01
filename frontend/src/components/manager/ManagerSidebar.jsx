@@ -61,7 +61,7 @@ export const ManagerSidebar = ({ activeTab, setActiveTab, ordersCount = 0, produ
             <span className="w-1.5 h-1.5 rounded-full bg-[#65A30D]" />Paid orders only
           </div>
         </div>
-        <div className="text-[11px] text-[#78716C] text-center">Campus Scoop v2.4 &bull; Addis Ababa Univ</div>
+        <div className="text-[11px] text-[#78716C] text-center">Frostline v2.4 &bull; Addis Ababa Univ</div>
       </div>
     </aside>
   );

@@ -48,7 +48,7 @@ export async function initializePayment(req, res) {
             callback_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/payment-callback`,
             return_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/cashier?tx_ref=${txRef}`,
             customization: {
-              title: 'Campus Scoop',
+              title: 'Frostline',
               description: `Order ${cleanOrderNum}`
             },
             email: req.body?.email || 'customer@gmail.com',
