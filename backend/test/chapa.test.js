@@ -107,6 +107,9 @@ test('Chapa checkout and server confirmation with an isolated provider stub', as
     const callback = base + '/callback?trx_ref=' + ref + '&status=success';
     for (const [answer, expected] of [
       [{ status: 'pending' }, 202], [new Error('timeout'), 503],
+      [Object.assign(new Error(), { response: { status: 400, data: { message: 'Payment not paid yet' } } }), 202],
+      [Object.assign(new Error(), { response: { status: 404, data: { message: 'Transaction not found' } } }), 202],
+      [Object.assign(new Error(), { response: { status: 401, data: { message: 'Invalid API Key' } } }), 503],
       [{ amount: '600' }, 409], [{ currency: 'USD' }, 409], [{ tx_ref: 'other' }, 409]
     ]) {
       results.set(ref, answer);

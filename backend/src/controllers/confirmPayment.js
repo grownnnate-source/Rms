@@ -2,6 +2,22 @@ import axios from 'axios';
 import Order from '../models/Order.js';
 import Payment from '../models/Payment.js';
 
+// The provider can return an unpaid checkout as an HTTP error. Only treat
+// explicit transaction responses as unpaid, never an outage or key failure.
+function verificationError(error) {
+  const { status, data } = error.response || {};
+  const message = typeof data?.message === 'string' ? data.message : '';
+  if ([400, 404, 422].includes(status) &&
+      /not paid yet|payment (?:is )?pending|transaction (?:is )?not found|invalid transaction|transaction (?:does not|doesn't) exist/i.test(message)) {
+    return { code: 202, reason: 'awaiting_payment' };
+  }
+  const reason = [401, 403].includes(status) ? 'access_denied'
+    : status === 429 ? 'rate_limited'
+    : !status ? 'connection_failed'
+    : typeof data === 'string' ? 'unexpected_response' : 'verification_failed';
+  return { code: 503, reason, providerStatus: status };
+}
+
 export const CHAPA_API_URL = 'https://api.chapa.co/v1';
 const inFlight = new Map();
 const watched = new Set();
@@ -47,12 +63,11 @@ async function verifyAndRecord(payment, io) {
           timeout: 8000
         });
       } catch (error) {
-        // Chapa may not know this reference until the customer completes checkout.
-        return { code: error.response?.status === 404 ? 202 : 503 };
+        return verificationError(error);
       }
       const details = result.data?.data;
       if (result.data?.status !== 'success' || details?.status !== 'success') {
-        return { code: 202 };
+        return { code: 202, reason: 'awaiting_payment' };
       }
       if (details.tx_ref !== txRef || details.currency !== currency ||
           !['number', 'string'].includes(typeof details.amount) ||

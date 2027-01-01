@@ -175,9 +175,12 @@ export async function initializePayment(req, res) {
  */
 export async function verifyPayment(req, res) {
   res.set('Cache-Control', 'no-store');
-  const { code, order, payment } = await confirmPayment(req.params.txRef, req.io, req.query.simulate === 'true');
+  const { code, order, payment, reason, providerStatus } = await confirmPayment(req.params.txRef, req.io, req.query.simulate === 'true');
   if (code !== 200) {
-    return res.status(code).json({ success: false, message: 'Payment has not been confirmed.' });
+    const message = code === 503
+      ? 'Chapa verification is unavailable. Check again before taking another payment.'
+      : 'Payment has not been confirmed.';
+    return res.status(code).json({ success: false, message, reason, providerStatus });
   }
   return res.json({ success: true, order, payment });
 }
