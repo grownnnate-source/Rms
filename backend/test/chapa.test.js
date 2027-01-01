@@ -3,6 +3,8 @@ import assert from 'node:assert/strict';
 import { once, EventEmitter } from 'node:events';
 import { randomUUID } from 'node:crypto';
 import axios from 'axios';
+import jsQR from 'jsqr';
+import { PNG } from 'pngjs';
 import jwt from 'jsonwebtoken';
 import dotenv from 'dotenv';
 import express from 'express';
@@ -41,11 +43,15 @@ test('Chapa checkout and server confirmation with an isolated provider stub', as
   await once(server, 'listening');
   const base = `http://127.0.0.1:${server.address().port}/api/payments`;
   const init = new Map();
+  const link = (ref) => 'https://checkout.chapa.co/checkout/payment/AbC123_' + ref + '?key=x%2Fy&v=2';
+  let nextLink;
   const results = new Map();
   t.mock.method(axios, 'post', async (url, data) => {
     assert.equal(url, 'https://api.chapa.co/v1/transaction/initialize');
     init.set(data.tx_ref, data);
-    return { data: { status: 'success', data: { checkout_url: 'https://checkout.example.test/pay' } } };
+    const checkout_url = nextLink ?? ('  ' + link(data.tx_ref) + '  ');
+    nextLink = undefined;
+    return { data: { status: 'success', data: { checkout_url } } };
   });
   t.mock.method(axios, 'get', async (url, config) => {
     const ref = url.split('/').pop();
@@ -58,14 +64,21 @@ test('Chapa checkout and server confirmation with an isolated provider stub', as
       ...details
     } } };
   });
-  async function checkout(order) {
-    const res = await fetch(base + '/initialize/' + order.id, {
+  function requestCheckout(order) {
+    return fetch(base + '/initialize/' + order.id, {
       method: 'POST', headers: { authorization: 'Bearer ' + token }
     });
+  }
+  async function checkout(order) {
+    const res = await requestCheckout(order);
     assert.equal(res.status, 200);
     const data = await res.json();
     assert.equal(data.demo, false);
     assert.match(data.qrCode, /^data:image\/png/);
+    assert.equal(res.headers.get('cache-control'), 'no-store');
+    assert.equal(data.checkoutUrl, link(data.txRef));
+    const png = PNG.sync.read(Buffer.from(data.qrCode.split(',')[1], 'base64'));
+    assert.equal(jsQR(png.data, png.width, png.height)?.data, data.checkoutUrl);
     return data.txRef;
   }
   async function start(number) {
@@ -131,6 +144,42 @@ test('Chapa checkout and server confirmation with an isolated provider stub', as
     assert.equal(res.status, 409);
     assert.equal((await Order.findById(order.id)).status, 'PAID');
     assert.equal(await Payment.countDocuments({ order: order.id }), 1);
+  });
+
+  await t.test('an unavailable verifier can reopen a recent legacy QR without creating another transaction', async () => {
+    const { order, ref } = await start(106);
+    const age = async (minutes) => Payment.collection.updateOne({ txRef: ref }, { $set: {
+      rawResponse: { data: { checkout_url: link(ref) } },
+      createdAt: new Date(Date.now() - minutes * 60000)
+    } });
+    await age(20);
+    results.set(ref, Object.assign(new Error(), {
+      response: { status: 403, data: { message: 'Insufficient permissions' } }
+    }));
+    assert.equal(await checkout(order), ref);
+    await age(120);
+    assert.equal((await requestCheckout(order)).status, 503);
+    assert.equal((await Payment.countDocuments({ order: order.id })), 1);
+    assert.equal((await Order.findById(order.id)).status, 'PAYMENT_PENDING');
+    results.set(ref, { status: 'failed' });
+    assert.notEqual(await checkout(order), ref);
+  });
+
+  await t.test('no QR is issued for a missing, fabricated or unrelated URL', async () => {
+    const order = await Order.create({ orderNumber: '#107', attendant: staff.id, totalAmount: 656 });
+    for (const url of ['', 'not a url', 'https://checkout.chapa.co/checkout/test-payment/abc',
+        'https://checkout.chapa.co.example.org/checkout/payment/abc', 'http://checkout.chapa.co/checkout/payment/abc']) {
+      nextLink = url;
+      assert.equal((await requestCheckout(order)).status, 502);
+    }
+    assert.equal((await Order.findById(order.id)).status, 'CREATED');
+    assert.equal(await Payment.countDocuments({ order: order.id }), 0);
+  });
+
+  await t.test('a previous simulated placeholder is replaced by a real hosted checkout', async () => {
+    const { order, ref } = await start(108);
+    await Payment.updateOne({ txRef: ref }, { $set: { rawResponse: { note: 'Defense test fallback' } } });
+    assert.notEqual(await checkout(order), ref);
   });
 
   await t.test('a late notification cannot pay a cancelled order', async () => {

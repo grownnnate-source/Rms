@@ -11,7 +11,12 @@ function verificationError(error) {
       /not paid yet|payment (?:is )?pending|transaction (?:is )?not found|invalid transaction|transaction (?:does not|doesn't) exist/i.test(message)) {
     return { code: 202, reason: 'awaiting_payment' };
   }
-  const reason = [401, 403].includes(status) ? 'access_denied'
+  // Expose only categories to authenticated staff. Provider bodies can contain private data.
+  const reason = /ip address|whitelist|allowlist/i.test(message) ? 'ip_restricted'
+    : /permission|privilege|scope|not allowed|access to/i.test(message) ? 'permission_required'
+    : /api key|secret key|credential/i.test(message) ? 'key_rejected'
+    : typeof data === 'string' && /<html|<!doctype/i.test(data) ? 'gateway_response'
+    : [401, 403].includes(status) ? 'access_denied'
     : status === 429 ? 'rate_limited'
     : !status ? 'connection_failed'
     : typeof data === 'string' ? 'unexpected_response' : 'verification_failed';
@@ -59,7 +64,11 @@ async function verifyAndRecord(payment, io) {
       let result;
       try {
         result = await axios.get(`${CHAPA_API_URL}/transaction/verify/${encodeURIComponent(txRef)}`, {
-          headers: { Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}` },
+          headers: {
+            Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}`,
+            Accept: 'application/json',
+            'Content-Type': 'application/json'
+          },
           timeout: 8000
         });
       } catch (error) {

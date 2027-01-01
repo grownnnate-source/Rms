@@ -54,7 +54,7 @@ export const createOrder = (items, note = "") => api.post("/orders", { items, no
 export const fetchOrders = (status) => api.get("/orders", { params: status ? { status } : {} }).then((r) => r.data.orders);
 export const reviewOrder = (id) => api.patch(`/orders/${id}/review`).then((r) => r.data.order);
 
-export const initializePayment = (id) => api.post(`/payments/initialize/${id}`).then((r) => r.data);
+export const initializePayment = (id) => api.post(`/payments/initialize/${id}`, {}, { timeout: 30000 }).then((r) => r.data);
 export const verifyPayment = (txRef, simulate = false) => api.get(`/payments/verify/${txRef}`, { params: { simulate: simulate ? "true" : "false" } }).then((r) => r.data);
 export const processCashPayment = (id) => api.post(`/payments/cash/${id}`).then((r) => r.data);
 

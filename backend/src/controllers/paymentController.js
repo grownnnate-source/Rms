@@ -16,8 +16,17 @@ function callbackUrl(txRef) {
   return url.href;
 }
 
+function checkoutLink(value) {
+  if (typeof value !== 'string') return null;
+  const link = value.trim();
+  // Keep Chapa's token and query string byte-for-byte, including case.
+  if (!/^https:\/\/checkout\.chapa\.co\/checkout\/payment\/[A-Za-z0-9_-]+(?:\?[^\s#]*)?$/.test(link)) return null;
+  return link;
+}
+
+// Integer pixels per module and a full four-module quiet zone for phone cameras.
 const qr = (url) => QRCode.toDataURL(url, {
-  width: 280, margin: 2, color: { dark: '#292524', light: '#FFFFFF' }
+  scale: 5, margin: 4, errorCorrectionLevel: 'M'
 });
 
 /**
@@ -27,13 +36,10 @@ const qr = (url) => QRCode.toDataURL(url, {
  */
 export async function initializePayment(req, res) {
   try {
-    const order = await Order.findById(req.params.orderId).populate('attendant', 'name');
-
+    res.set('Cache-Control', 'no-store');
+    const order = await Order.findById(req.params.orderId);
     if (!order) {
-      return res.status(404).json({
-        success: false,
-        message: 'Order not found'
-      });
+      return res.status(404).json({ success: false, message: 'Order not found' });
     }
 
     if (!['CREATED', 'PAYMENT_PENDING'].includes(order.status)) {
@@ -53,20 +59,34 @@ export async function initializePayment(req, res) {
     // Reopening a recent QR must not invalidate the transaction on the phone.
     if (!demo && order.status === 'PAYMENT_PENDING' && order.payment) {
       const existing = await Payment.findById(order.payment);
-      const link = existing?.rawResponse?.checkoutUrl;
-      if (existing?.provider === 'chapa' && existing.amount === order.totalAmount) {
-        if (link && existing.status === 'PENDING' && Date.now() - existing.createdAt.getTime() < 15 * 60 * 1000) {
+      // Early classroom builds saved a placeholder when initialization failed.
+      // No Chapa checkout was issued for those records.
+      if (existing?.provider === 'chapa' && existing.rawResponse?.note !== 'Defense test fallback') {
+        if (existing.amount !== order.totalAmount) {
+          return res.status(409).json({ success: false, message: 'The order amount changed. Review the previous payment.' });
+        }
+        const link = checkoutLink(existing.rawResponse?.checkoutUrl ?? existing.rawResponse?.data?.checkout_url);
+        const age = Date.now() - existing.createdAt.getTime();
+        const resume = async () => {
           watchCheckout(existing.txRef, req.io);
           return res.json({ success: true, txRef: existing.txRef, demo: false,
             checkoutUrl: link, qrCode: await qr(link) });
-        }
-        // Older checkouts may already have been paid despite a missed callback.
+        };
+        // Collapse immediate reopens, then check for missed payments before retrying.
+        const pendingLink = link && existing.status === 'PENDING';
+        if (pendingLink && age < 30000) return await resume();
+
         const prior = await confirmPayment(existing.txRef, req.io);
         if (prior.code === 200) {
           return res.status(409).json({ success: false, message: 'Order already paid' });
         }
+        // A verification outage must never create a second transaction. The
+        // original hosted page can still be opened during its retry window.
+        if (pendingLink && ((prior.code === 503 && age < 60 * 60 * 1000) ||
+            (prior.code === 202 && age < 5 * 60 * 1000))) return await resume();
         if (prior.code !== 202) {
-          return res.status(prior.code).json({ success: false, message: 'Check the previous payment first' });
+          return res.status(prior.code).json({ success: false,
+            message: 'Cannot verify the previous Chapa checkout. Review it before taking another payment.' });
         }
       }
     }
@@ -95,12 +115,12 @@ export async function initializePayment(req, res) {
             headers: {
               Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}`
             },
-            timeout: 8000
+            timeout: 12000
           }
         );
 
         if (chapaRes.data && chapaRes.data.status === 'success') {
-          checkoutUrl = chapaRes.data.data.checkout_url;
+          checkoutUrl = checkoutLink(chapaRes.data.data?.checkout_url);
           rawResponse = { checkoutUrl };
         }
       } catch (chapaError) {
@@ -110,7 +130,7 @@ export async function initializePayment(req, res) {
     }
 
     if (!demo && !checkoutUrl) {
-      return res.status(502).json({ success: false, message: 'Chapa did not return a checkout link.' });
+      return res.status(502).json({ success: false, message: 'Chapa did not return a valid checkout link. Please try again.' });
     }
 
     // Generate scannable QR Code as Data URI for instant display on Cashier screen

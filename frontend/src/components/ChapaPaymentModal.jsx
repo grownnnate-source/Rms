@@ -22,10 +22,13 @@ export const ChapaPaymentModal = ({ order, onClose, onOrderChange, onOpenReceipt
     // Reuse the request if StrictMode replays the effect.
     request.current ??= initializePayment(order.id);
     request.current.then((result) => {
-      if (!result.txRef || (!result.demo && !result.qrCode)) throw new Error();
+      if (!result.txRef || (!result.demo && (!result.qrCode ||
+          !result.checkoutUrl?.startsWith("https://checkout.chapa.co/checkout/payment/")))) {
+        throw new Error("Invalid checkout");
+      }
       if (active) setCheckout(result);
-    }).catch(() => {
-      if (active) setError("Checkout unavailable. Close this window and try again.");
+    }).catch((err) => {
+      if (active) setError(err.response?.data?.message || "Checkout unavailable. Close this window and try again.");
     });
     return () => { active = false; };
   }, [order.id, paid]);
@@ -38,8 +41,8 @@ export const ChapaPaymentModal = ({ order, onClose, onOrderChange, onOpenReceipt
       const result = await verifyPayment(checkout.txRef, checkout.demo === true);
       if (!result.success || result.order?.status !== "PAID" || result.order._id !== order.id) throw new Error();
       onOrderChange({ ...result.order, payment: result.payment });
-    } catch {
-      setError("Payment not confirmed. Check the payment status before trying again.");
+    } catch (err) {
+      setError(err.response?.data?.message || "Payment not confirmed. Check the payment status before trying again.");
     } finally {
       setChecking(false);
     }
@@ -70,8 +73,12 @@ export const ChapaPaymentModal = ({ order, onClose, onOrderChange, onOpenReceipt
               </p>
             ) : (
               <>
-                <img src={checkout.qrCode} alt="Chapa checkout QR code" className="w-48 mx-auto" />
-                <p className="text-sm">Ask the customer to scan the code and pay. Then check payment status.</p>
+                <a href={checkout.checkoutUrl} target="_blank" rel="noopener noreferrer"
+                  className="block w-fit max-w-full mx-auto text-sm underline" title="Open Chapa checkout in a new tab">
+                  <img src={checkout.qrCode} alt="Chapa checkout QR code" className="mx-auto max-w-full [image-rendering:pixelated]" />
+                  Open Chapa checkout
+                </a>
+                <p className="text-sm">Scan the code or open the link to pay. Then check payment status.</p>
               </>
             ))}
             {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}
