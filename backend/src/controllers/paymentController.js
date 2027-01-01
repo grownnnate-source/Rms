@@ -200,7 +200,9 @@ export async function verifyPayment(req, res) {
   res.set('Cache-Control', 'no-store');
   const { code, order, payment, reason, providerStatus } = await confirmPayment(req.params.txRef, req.io, req.query.simulate === 'true');
   if (code !== 200) {
-    const message = providerStatus === 401 || providerStatus === 403
+    const message = reason === 'key_rotation_required'
+      ? 'Chapa requires the manager to replace the API key. Do not pay again.'
+      : providerStatus === 401 || providerStatus === 403
       ? 'Chapa denied verification. Ask the manager to check the payment key before taking another payment.'
       : code === 503
         ? 'Chapa verification is unavailable. Check again before taking another payment.'

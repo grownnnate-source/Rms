@@ -204,6 +204,20 @@ test('Chapa checkout and server confirmation with an isolated provider stub', as
     }
   });
 
+  await t.test('rotation requests are distinct from rejected credentials and never confirm payment', async () => {
+    const { order, ref } = await start(110);
+    for (const [message, reason] of [
+      ['Please regenerate your API keys', 'key_rotation_required'],
+      ['Invalid API key', 'invalid_credentials']
+    ]) {
+      results.set(ref, Object.assign(new Error(), { response: { status: 403, data: { message } } }));
+      const check = await fetch(base + '/verify/' + ref, { headers: { authorization: 'Bearer ' + token } });
+      assert.equal(check.status, 503);
+      assert.equal((await check.json()).reason, reason);
+      assert.equal((await Order.findById(order.id)).status, 'PAYMENT_PENDING');
+    }
+  });
+
   await t.test('a late notification cannot pay a cancelled order', async () => {
     const { order, ref } = await start(104);
     await Order.updateOne({ _id: order.id }, { status: 'CANCELLED' });
