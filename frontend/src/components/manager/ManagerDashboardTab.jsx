@@ -7,9 +7,9 @@ export const ManagerDashboardTab = ({
   salesPeriod = "Daily", setSalesPeriod, displayBestSellers = [], orders = [], onNavigateTab
 }) => {
   const kpiCards = [
-    { title: "Today's Sales", icon: TrendingUp, col: "text-[#65A30D]", val: `${todaySales.toLocaleString()} ETB`, accent: true,
+    { title: "Total sales", icon: TrendingUp, col: "text-[#65A30D]", val: `${todaySales.toLocaleString()} ETB`, accent: true,
       sub: <span className="text-[11px] text-[#65A30D] font-semibold flex items-center gap-1 mt-1"><ArrowUpRight className="w-3 h-3" />Live POS ledger sync</span> },
-    { title: "Today's Orders", icon: ShoppingBag, col: "text-[#5A3E36]", val: todayOrdersCount,
+    { title: "All orders", icon: ShoppingBag, col: "text-[#5A3E36]", val: todayOrdersCount,
       sub: <div className="text-[11px] text-stone-500 mt-1">{paidOrders.length} paid &bull; {todayOrdersCount - paidOrders.length} pending</div> },
     { title: "Items Sold", icon: Sparkles, col: "text-[#F58FA3]", val: itemsSoldCount,
       sub: <div className="text-[11px] text-stone-500 mt-1">Dessert scoops & beverage drinks</div> },
@@ -79,7 +79,7 @@ export const ManagerDashboardTab = ({
         <div className="lg:col-span-5 bg-white p-5 rounded-2xl border border-[#5A3E36]/10 shadow-xs flex flex-col justify-between">
           <div>
             <div className="flex items-center justify-between mb-2"><h3 className="font-bold text-sm text-[#5A3E36]">Cash Flow Breakdown</h3><span className="text-xs text-[#78716C]">Operating liquidity</span></div>
-            <p className="text-xs text-[#78716C] mb-4">Today&apos;s sales revenue against supplier batches & staff stipends.</p>
+            <p className="text-xs text-[#78716C] mb-4">Total sales and recorded expenses.</p>
             <div className="space-y-3">
               {cashFlowRows.map((row, i) => (
                 <div key={i} className={`p-3 rounded-xl ${row.bg} border flex items-center justify-between`}>
@@ -105,7 +105,7 @@ export const ManagerDashboardTab = ({
       {/* Recent Transactions */}
       <div className="bg-white p-5 rounded-2xl border border-[#5A3E36]/10 shadow-xs space-y-3">
         <div className="flex items-center justify-between">
-          <div><h3 className="font-bold text-sm text-[#5A3E36]">Recent Transactions</h3><p className="text-xs text-[#78716C]">Real-time ledger entries from today&apos;s orders</p></div>
+          <div><h3 className="font-bold text-sm text-[#5A3E36]">Recent Transactions</h3><p className="text-xs text-[#78716C]">Latest orders across all dates</p></div>
           <button type="button" onClick={() => onNavigateTab("orders")} className="text-xs font-bold text-[#E85D75] hover:underline cursor-pointer">View All Orders ({orders.length}) &rarr;</button>
         </div>
         <div className="overflow-x-auto">

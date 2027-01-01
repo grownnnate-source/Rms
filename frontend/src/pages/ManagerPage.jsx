@@ -15,7 +15,7 @@ export const ManagerPage = ({
   products = [], orders = [], expenses = [], staff = [],
   dailySales = [], monthlySales = [], yearlySales = [],
   onAddProduct, onUpdateProduct, onDeleteProduct, onToggleProductAvailability,
-  onAddExpense, onDeleteExpense, onUpdateStaffPin
+  onReview, onAddExpense, onDeleteExpense, onUpdateStaffPin
 }) => {
   const [activeTab, setActiveTab] = useState("dashboard");
   const [salesPeriod, setSalesPeriod] = useState("Daily");
@@ -64,7 +64,7 @@ export const ManagerPage = ({
               <ManagerDashboardTab todaySales={todaySales} todayOrdersCount={orders.length} paidOrders={paidOrders} itemsSoldCount={itemsSoldCount} netCashFlow={netCashFlow} totalInflow={todaySales} totalOutflow={totalOutflow} activeChartData={activeChartData} salesPeriod={salesPeriod} setSalesPeriod={setSalesPeriod} displayBestSellers={displayBestSellers} orders={orders} onNavigateTab={setActiveTab} />
             )}
             {activeTab === "orders" && (
-              <ManagerOrdersTab orders={orders} orderSearch={orderSearch} setOrderSearch={setOrderSearch} onSelectReceiptOrder={setSelectedReceiptOrder} />
+              <ManagerOrdersTab onReview={onReview} orders={orders} orderSearch={orderSearch} setOrderSearch={setOrderSearch} onSelectReceiptOrder={setSelectedReceiptOrder} />
             )}
             {activeTab === "products" && (
               <ManagerProductsTab products={products} productCategoryFilter={productCategoryFilter} setProductCategoryFilter={setProductCategoryFilter} productSearch={productSearch} setProductSearch={setProductSearch} onOpenAddProduct={openNewProduct} onEditProduct={(p) => { setEditingProduct(p); setIsProductModalOpen(true); }} onDeleteProduct={onDeleteProduct} onToggleAvailability={onToggleProductAvailability} />

@@ -3,10 +3,10 @@ import { IceCream, CreditCard, LayoutDashboard, LogOut, UserCheck } from "lucide
 const BADGES = {
   cashier: { label: "Cashier Terminal", icon: CreditCard, cls: "bg-[#0052FF]/10 text-[#0052FF] border-[#0052FF]/20" },
   manager: { label: "Manager Administration", icon: LayoutDashboard, cls: "bg-[#5A3E36]/10 text-[#5A3E36] border-[#5A3E36]/20" },
-  attendant: { label: "Server POS Terminal", icon: IceCream, cls: "bg-[#E85D75]/10 text-[#E85D75] border-[#E85D75]/20" }
+  attendant: { label: "Attendant Terminal", icon: IceCream, cls: "bg-[#E85D75]/10 text-[#E85D75] border-[#E85D75]/20" }
 };
 
-export const Navbar = ({ activeStaffName = "Staff User", currentUser, onLogout }) => {
+export const Navbar = ({ activeStaffName = "Staff User", currentUser, connected, onLogout }) => {
   const badge = BADGES[currentUser?.role] || BADGES.attendant;
   const BadgeIcon = badge.icon;
 
@@ -20,9 +20,9 @@ export const Navbar = ({ activeStaffName = "Staff User", currentUser, onLogout }
           <div>
             <div className="flex items-center gap-2">
               <span className="font-bold text-lg tracking-tight text-[#5A3E36]">Campus Scoop</span>
-              <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-[#65A30D]/15 text-[#4D7C0F]">
-                <span className="w-1.5 h-1.5 rounded-full bg-[#65A30D] mr-1.5 animate-pulse" />Live Session
-              </span>
+              {connected && <span className="hidden sm:inline-flex items-center px-2 py-0.5 rounded-full text-xs font-semibold bg-[#65A30D]/15 text-[#4D7C0F]">
+                <span className="w-1.5 h-1.5 rounded-full bg-[#65A30D] mr-1.5 animate-pulse" />Live orders
+              </span>}
             </div>
             <p className="text-xs text-[#78716C]">University Student Center POS Terminal</p>
           </div>

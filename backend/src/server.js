@@ -63,7 +63,7 @@ app.use(errorHandler);
 
 connectDB().then(() => {
   io.attach(
-    app.listen(PORT, () => {
+    app.listen(PORT, process.env.RMS_HOST, () => {
       console.log(`🍦 Server listening on port ${PORT}`);
     })
   );

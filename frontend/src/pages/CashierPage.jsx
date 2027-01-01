@@ -7,7 +7,7 @@ import { CashierOrderCard } from "../components/cashier/CashierOrderCard";
 import { CashierOrdersTable } from "../components/cashier/CashierOrdersTable";
 import { Clock } from "lucide-react";
 
-export const CashierPage = ({ orders = [], onUpdateOrderStatus }) => {
+export const CashierPage = ({ orders = [], onOrderChange }) => {
   const [filterStatus, setFilterStatus] = useState("ALL");
   const [searchQuery, setSearchQuery] = useState("");
   const [selectedPaymentOrder, setSelectedPaymentOrder] = useState(null);
@@ -22,7 +22,7 @@ export const CashierPage = ({ orders = [], onUpdateOrderStatus }) => {
   const filteredOrders = orders
     .filter((ord) => {
       const matchStatus = filterStatus === "ALL" || ord.status === filterStatus;
-      const q = searchQuery.toLowerCase();
+      const q = searchQuery.trim().replace(/^#/, "").toLowerCase();
       return matchStatus && (!q || String(ord.orderNumber).includes(q) || ord.serverName?.toLowerCase().includes(q) || ord.items?.some((i) => i.name?.toLowerCase().includes(q)));
     })
     .sort((a, b) => (new Date(b.createdAt) - new Date(a.createdAt)) || ((Number(b.orderNumber) || 0) - (Number(a.orderNumber) || 0)));
@@ -54,8 +54,8 @@ export const CashierPage = ({ orders = [], onUpdateOrderStatus }) => {
 
       {selectedPaymentOrder && (
         <ChapaPaymentModal
-          order={selectedPaymentOrder} onClose={() => setSelectedPaymentOrder(null)}
-          onUpdateStatus={(id, st) => { onUpdateOrderStatus(id, st); setSelectedPaymentOrder((p) => (p ? { ...p, status: st } : null)); }}
+          order={orders.find((o) => o.id === selectedPaymentOrder.id) || selectedPaymentOrder} onClose={() => setSelectedPaymentOrder(null)}
+          onOrderChange={onOrderChange}
           onOpenReceipt={(o) => { setSelectedPaymentOrder(null); setSelectedReceiptOrder(o); }}
         />
       )}

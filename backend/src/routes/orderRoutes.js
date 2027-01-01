@@ -1,6 +1,7 @@
 import express from 'express';
 import {
   createOrder,
+  reviewOrder,
   getOrders,
   getOrderById,
   updateOrderItems,
@@ -24,5 +25,7 @@ router.patch('/:id/items', protect, authorize('attendant', 'manager'), updateOrd
 
 // PATCH /api/orders/:id/status -> Cashier/Staff updates status (e.g. mark COMPLETED)
 router.patch('/:id/status', protect, authorize('cashier', 'attendant', 'manager'), updateOrderStatus);
+
+router.patch('/:id/review', protect, authorize('manager'), reviewOrder);
 
 export default router;

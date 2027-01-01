@@ -12,7 +12,7 @@ const api = axios.create({
 });
 
 api.interceptors.request.use((config) => {
-  const token = localStorage.getItem("rms_jwt_token");
+  const token = sessionStorage.getItem("rms_jwt_token");
   if (token) {
     if (config.headers?.set) config.headers.set("Authorization", `Bearer ${token}`);
     else config.headers.Authorization = `Bearer ${token}`;
@@ -24,20 +24,20 @@ api.interceptors.response.use(
   (res) => res,
   (err) => {
     if (err.response?.status === 401) {
-      localStorage.removeItem("rms_jwt_token");
-      localStorage.removeItem("rms_user");
+      sessionStorage.removeItem("rms_jwt_token");
+      sessionStorage.removeItem("rms_user");
     }
     return Promise.reject(err);
   }
 );
 
-export const socket = io(SOCKET_URL, { autoConnect: true, reconnection: true, reconnectionAttempts: 5, reconnectionDelay: 1000 });
+export const socket = io(SOCKET_URL, { autoConnect: false, reconnection: true, reconnectionDelay: 1000 });
 
 export async function loginWithPin(pin, role) {
   const res = await api.post("/auth/pin-login", role ? { pin, role } : { pin });
   if (res.data.token) {
-    localStorage.setItem("rms_jwt_token", res.data.token);
-    localStorage.setItem("rms_user", JSON.stringify(res.data.user));
+    sessionStorage.setItem("rms_jwt_token", res.data.token);
+    sessionStorage.setItem("rms_user", JSON.stringify(res.data.user));
   }
   return res.data;
 }
@@ -52,10 +52,10 @@ export const createProduct = (data) => api.post("/products", data).then((r) => r
 
 export const createOrder = (items, note = "") => api.post("/orders", { items, note }).then((r) => r.data.order);
 export const fetchOrders = (status) => api.get("/orders", { params: status ? { status } : {} }).then((r) => r.data.orders);
-export const updateOrderStatus = (id, status) => api.patch(`/orders/${id}/status`, { status }).then((r) => r.data.order);
+export const reviewOrder = (id) => api.patch(`/orders/${id}/review`).then((r) => r.data.order);
 
 export const initializePayment = (id) => api.post(`/payments/initialize/${id}`).then((r) => r.data);
-export const verifyPayment = (txRef, simulate = true) => api.get(`/payments/verify/${txRef}`, { params: { simulate: simulate ? "true" : "false" } }).then((r) => r.data);
+export const verifyPayment = (txRef, simulate = false) => api.get(`/payments/verify/${txRef}`, { params: { simulate: simulate ? "true" : "false" } }).then((r) => r.data);
 export const processCashPayment = (id) => api.post(`/payments/cash/${id}`).then((r) => r.data);
 
 export const fetchExpenses = (category) => api.get("/expenses", { params: category ? { category } : {} }).then((r) => r.data.expenses);

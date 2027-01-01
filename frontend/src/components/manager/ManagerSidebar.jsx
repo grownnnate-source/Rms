@@ -55,10 +55,10 @@ export const ManagerSidebar = ({ activeTab, setActiveTab, ordersCount = 0, produ
 
       <div className="pt-4 border-t border-[#5A3E36]/10 space-y-2 text-xs">
         <div className="bg-white p-3 rounded-xl border border-[#5A3E36]/10 shadow-2xs">
-          <div className="text-[11px] text-[#78716C]">Today&apos;s Settlement</div>
+          <div className="text-[11px] text-[#78716C]">Total sales</div>
           <div className="font-bold text-sm text-[#5A3E36] mt-0.5 font-mono">{todaySales.toLocaleString()} ETB</div>
           <div className="flex items-center gap-1 text-[10px] text-[#65A30D] mt-1 font-semibold">
-            <span className="w-1.5 h-1.5 rounded-full bg-[#65A30D]" />Chapa Instant Verified
+            <span className="w-1.5 h-1.5 rounded-full bg-[#65A30D]" />Paid orders only
           </div>
         </div>
         <div className="text-[11px] text-[#78716C] text-center">Campus Scoop v2.4 &bull; Addis Ababa Univ</div>

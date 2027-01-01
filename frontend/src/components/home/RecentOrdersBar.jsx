@@ -5,17 +5,18 @@ export const RecentOrdersBar = ({ recentOrders = [] }) => (
     <div className="flex items-center justify-between mb-3">
       <div className="flex items-center gap-2">
         <Clock className="w-4 h-4 text-[#E85D75]" />
-        <h4 className="text-xs font-bold uppercase tracking-wider text-[#5A3E36]">Recent Server Submissions</h4>
+        <h4 className="text-xs font-bold uppercase tracking-wider text-[#5A3E36]">Recent orders</h4>
       </div>
-      <span className="text-[11px] text-[#78716C]">Live queue sync</span>
+      <span className="text-xs text-stone-600">Last 3 orders</span>
     </div>
 
-    <div className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+    <div aria-live="polite" className="grid grid-cols-1 sm:grid-cols-3 gap-2">
+      {!recentOrders.length && <p className="text-sm text-stone-600">No orders yet</p>}
       {recentOrders.slice(0, 3).map((ord) => (
-        <div key={ord.id} className="p-2.5 rounded-xl bg-[#FFF9F2] border border-[#5A3E36]/10 flex items-center justify-between text-xs">
+        <div key={ord.id} className="p-2.5 rounded-xl bg-[#FFF9F2] border border-[#5A3E36]/10 flex flex-wrap gap-1 items-center justify-between text-xs">
           <div>
             <span className="font-bold text-[#5A3E36]">#{ord.orderNumber}</span>
-            <span className="text-stone-500 text-[11px] ml-1.5">({ord.items.length} items)</span>
+            <span className="text-stone-500 text-[11px] ml-1.5">Qty {ord.items.reduce((sum, item) => sum + item.quantity, 0)}</span>
           </div>
           <div className="flex items-center gap-1.5">
             <span className="font-mono font-bold text-[#5A3E36]">{ord.total} ETB</span>
@@ -25,6 +26,7 @@ export const RecentOrdersBar = ({ recentOrders = [] }) => (
               {ord.status}
             </span>
           </div>
+          {ord.reviewedAt && <p className="w-full font-semibold text-emerald-800">Manager reviewed</p>}
         </div>
       ))}
     </div>

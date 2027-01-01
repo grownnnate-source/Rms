@@ -3,18 +3,19 @@ import { CartItem } from "./CartItem";
 
 export const CartSidebar = ({
   nextOrderNumber, cartItems = [], onClearCart, onUpdateQty, onRemoveItem,
-  customerNote, setCustomerNote, onSubmitOrder
+  customerNote, setCustomerNote, onSubmitOrder, sending, sendError
 }) => {
+  const quantity = cartItems.reduce((sum, item) => sum + item.quantity, 0);
   const subtotal = cartItems.reduce((acc, item) => acc + item.totalItemPrice, 0);
   const tax = Math.round(subtotal * 0.15);
   const total = subtotal + tax;
 
   return (
-    <div className="bg-white rounded-2xl border border-[#5A3E36]/15 shadow-md flex flex-col sticky top-20 overflow-hidden">
+    <fieldset disabled={sending} className="min-w-0 bg-white rounded-2xl border border-[#5A3E36]/15 shadow-md flex flex-col sticky top-20 overflow-hidden">
       <div className="p-4 border-b border-[#5A3E36]/10 bg-[#FFF9F2]/70 flex items-center justify-between">
         <div className="flex items-center gap-2.5">
-          <div className="w-8 h-8 rounded-lg bg-[#5A3E36] text-[#FFF9F2] flex items-center justify-center font-bold text-xs">#{nextOrderNumber}</div>
-          <div><h3 className="font-bold text-sm text-[#5A3E36]">Current Order</h3><p className="text-[11px] text-[#78716C]">{cartItems.length} items in cart</p></div>
+          <div title="Estimated order number" className="min-w-8 px-1 h-8 rounded-lg bg-[#5A3E36] text-[#FFF9F2] flex items-center justify-center font-bold text-xs">#{nextOrderNumber}</div>
+          <div><h3 className="font-bold text-sm text-[#5A3E36]">Current Order</h3><p className="text-[11px] text-[#78716C]">{quantity} {quantity === 1 ? "item" : "items"} in cart</p></div>
         </div>
         {cartItems.length > 0 && <button type="button" onClick={onClearCart} className="text-xs text-[#78716C] hover:text-[#E85D75] font-semibold transition-colors cursor-pointer">Clear</button>}
       </div>
@@ -32,7 +33,7 @@ export const CartSidebar = ({
       </div>
 
       <div className="px-4 py-2 bg-stone-50/50 border-t border-[#5A3E36]/10">
-        <input type="text" value={customerNote} onChange={(e) => setCustomerNote(e.target.value)} placeholder="Order instructions (e.g. extra napkins, allergies)..." className="w-full text-xs bg-transparent border-none focus:outline-none text-[#5A3E36] placeholder:text-stone-400" />
+        <input type="text" aria-label="Order instructions" value={customerNote} onChange={(e) => setCustomerNote(e.target.value)} placeholder="Order instructions (e.g. extra napkins, allergies)..." className="w-full text-xs bg-transparent border-none focus:outline-2 text-[#5A3E36] placeholder:text-stone-400" />
       </div>
 
       <div className="p-4 border-t border-[#5A3E36]/10 bg-[#FFF9F2]/60 space-y-3">
@@ -44,15 +45,16 @@ export const CartSidebar = ({
           </div>
         </div>
 
+        {sendError && <p role="alert" className="text-sm font-medium text-rose-800">{sendError}</p>}
         <button
-          id="server-submit-order-btn" type="button" disabled={cartItems.length === 0} onClick={onSubmitOrder}
-          className="w-full py-3.5 rounded-xl bg-[#E85D75] hover:bg-[#d44860] active:scale-98 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm tracking-wide shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
+          aria-label={sending ? "Sending order" : "Send to cashier"} id="server-submit-order-btn" type="button" disabled={cartItems.length === 0} onClick={onSubmitOrder}
+          className="w-full py-3.5 rounded-xl bg-[#ad304e] hover:bg-[#922540] active:scale-98 disabled:opacity-40 disabled:cursor-not-allowed text-white font-bold text-sm tracking-wide shadow-md transition-all flex items-center justify-center gap-2 cursor-pointer"
         >
-          <Send className="w-4 h-4" /><span>SUBMIT ORDER</span>
+          <Send className="w-4 h-4" /><span role="status">{sending ? "Sending…" : "Send to cashier"}</span>
         </button>
-        <p className="text-[10px] text-center text-[#78716C]">Transmits order directly to Cashier Terminal</p>
+        <p className="text-[10px] text-center text-[#78716C]">Check the items and total before sending.</p>
       </div>
-    </div>
+    </fieldset>
   );
 };
 

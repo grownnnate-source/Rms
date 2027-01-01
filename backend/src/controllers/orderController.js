@@ -77,7 +77,7 @@ export async function createOrder(req, res) {
 
     const populatedOrder = await Order.findById(newOrder._id)
       .populate('attendant', 'name role')
-      .populate('payment');
+      .populate('payment', 'provider status txRef confirmedAt rawResponse.simulated');
 
     // Broadcast new order in real-time to Cashier terminal
     if (req.io) {
@@ -126,7 +126,7 @@ export async function getOrders(req, res) {
 
     const orders = await Order.find(filter)
       .populate('attendant', 'name role')
-      .populate('payment')
+      .populate('payment', 'provider status txRef confirmedAt rawResponse.simulated')
       .sort({ createdAt: -1 });
 
     res.status(200).json({
@@ -152,7 +152,7 @@ export async function getOrderById(req, res) {
   try {
     const order = await Order.findById(req.params.id)
       .populate('attendant', 'name role')
-      .populate('payment');
+      .populate('payment', 'provider status txRef confirmedAt rawResponse.simulated');
 
     if (!order) {
       return res.status(404).json({
@@ -236,7 +236,7 @@ export async function updateOrderItems(req, res) {
     const updatedOrder = await order.save();
     const populatedOrder = await Order.findById(updatedOrder._id)
       .populate('attendant', 'name role')
-      .populate('payment');
+      .populate('payment', 'provider status txRef confirmedAt rawResponse.simulated');
 
     if (req.io) {
       req.io.emit('order:updated', populatedOrder);
@@ -287,7 +287,7 @@ export async function updateOrderStatus(req, res) {
 
     const populatedOrder = await Order.findById(savedOrder._id)
       .populate('attendant', 'name role')
-      .populate('payment');
+      .populate('payment', 'provider status txRef confirmedAt rawResponse.simulated');
 
     // Broadcast status change to all connected staff terminals
     if (req.io) {
@@ -310,4 +310,19 @@ export async function updateOrderStatus(req, res) {
       error: error.message
     });
   }
+}
+
+export async function reviewOrder(req, res) {
+  const order = await Order.findOneAndUpdate(
+    { _id: req.params.id, status: 'PAID', reviewedAt: null },
+    { $set: { reviewedAt: new Date(), reviewedBy: req.user._id } },
+    { new: true }
+  ).populate('attendant', 'name role').populate('payment', 'provider status txRef confirmedAt rawResponse.simulated');
+
+  if (!order) {
+    return res.status(409).json({ success: false, message: 'Only paid, unreviewed orders can be marked as reviewed. Refresh the orders list.' });
+  }
+
+  req.io?.emit('order:updated', order);
+  res.json({ success: true, order });
 }
