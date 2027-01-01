@@ -34,6 +34,7 @@ export function normalizeOrder(o) {
     createdAt: (o.createdAt ? new Date(o.createdAt) : new Date()).toISOString().replace("T", " ").slice(0, 16),
     serverName: o.attendant?.name || o.serverName || "Attendant Staff", cashierName: o.cashierName || "Counter Cashier",
     status, items, subtotal, tax: o.tax ? Number(o.tax) : total - subtotal, total,
+    paymentConfirmed: o.payment?.status === "SUCCESS",
     reviewedAt: o.reviewedAt || null,
     paymentMethod: o.payment?.provider === "demo" || o.payment?.rawResponse?.simulated ? "DEMO"
       : o.payment?.provider === "chapa" ? "CHAPA_QR" : o.payment?.provider?.toUpperCase() || o.paymentMethod || "—",

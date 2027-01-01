@@ -112,6 +112,7 @@ test('Chapa checkout and server confirmation with an isolated provider stub', as
     assert.deepEqual(await responses[0].json(), { success: true });
     assert.equal((await responses[2].json()).order.status, 'PAID');
     assert.equal((await fetch(callback)).status, 200);
+    assert.ok((await Payment.findOne({ txRef: ref })).notificationReceivedAt);
     assert.equal(paid.filter((e) => String(e.orderId) === order.id).length, 1);
   });
 
@@ -190,6 +191,8 @@ test('Chapa checkout and server confirmation with an isolated provider stub', as
       results.set(ref, Object.assign(new Error(), {
         response: { status: 403, data: { message: 'Denied ' + process.env.CHAPA_SECRET_KEY } }
       }));
+      assert.equal((await fetch(base + '/callback/' + ref + '?status=success')).status, 503);
+      assert.ok((await Payment.findOne({ txRef: ref })).notificationReceivedAt);
       const response = await fetch(base + '/verify/' + ref, { headers: { authorization: 'Bearer ' + token } });
       assert.equal(response.status, 503);
       const detail = await response.json();

@@ -1,6 +1,6 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
 import { CheckCircle2, X } from "lucide-react";
-import { initializePayment, verifyPayment } from "../lib/axios";
+import { fetchOrder, initializePayment, verifyPayment } from "../lib/axios";
 
 export const ChapaPaymentModal = ({ order, onClose, onOrderChange, onOpenReceipt }) => {
   const dialog = useRef(null);
@@ -32,6 +32,34 @@ export const ChapaPaymentModal = ({ order, onClose, onOrderChange, onOpenReceipt
     });
     return () => { active = false; };
   }, [order.id, paid]);
+
+  // Socket updates normally open the receipt immediately. Re-read this one
+  // ticket as a fallback if the cashier lost the event or just reconnected.
+  const receiveOrder = useEffectEvent(onOrderChange);
+  const [notified, setNotified] = useState(false);
+  useEffect(() => {
+    if (paid || checkout?.demo) return;
+    let active = true;
+    let timer;
+    async function refresh() {
+      try {
+        const current = await fetchOrder(order.id);
+        if (!active || current?._id !== order.id) return;
+        if (current.status === "PAID" && current.payment?.status === "SUCCESS") {
+          receiveOrder(current);
+          return;
+        }
+        if (current.payment?.notificationReceivedAt && current.payment.txRef === checkout?.txRef) {
+          setNotified(true);
+        }
+      } catch {
+        // Transient connection errors should not interrupt a payment on the phone.
+      }
+      if (active) timer = setTimeout(refresh, 5000);
+    }
+    timer = setTimeout(refresh, 5000);
+    return () => { active = false; clearTimeout(timer); };
+  }, [order.id, paid, checkout?.demo, checkout?.txRef]);
 
   const confirmPayment = async () => {
     if (!checkout || checking || paid) return;
@@ -78,7 +106,9 @@ export const ChapaPaymentModal = ({ order, onClose, onOrderChange, onOpenReceipt
                   <img src={checkout.qrCode} alt="Chapa checkout QR code" className="mx-auto max-w-full [image-rendering:pixelated]" />
                   Open Chapa checkout
                 </a>
-                <p className="text-sm">Scan the code or open the link to pay. Then check payment status.</p>
+                <p role="status" className="text-sm">{notified
+                  ? "Payment notice received. Waiting for verification. Do not pay again."
+                  : "Scan or open the link to pay. Your ticket opens automatically after verification."}</p>
               </>
             ))}
             {error && <p role="alert" className="text-sm text-rose-800">{error}</p>}

@@ -51,6 +51,7 @@ export const toggleProductAvailability = (id, isAvailable) => api.patch(`/produc
 export const createProduct = (data) => api.post("/products", data).then((r) => r.data.product);
 
 export const createOrder = (items, note = "") => api.post("/orders", { items, note }).then((r) => r.data.order);
+export const fetchOrder = (id) => api.get(`/orders/${id}`).then((r) => r.data.order);
 export const fetchOrders = (status) => api.get("/orders", { params: status ? { status } : {} }).then((r) => r.data.orders);
 export const reviewOrder = (id) => api.patch(`/orders/${id}/review`).then((r) => r.data.order);
 

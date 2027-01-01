@@ -287,6 +287,13 @@ export async function chapaNotification(req, res) {
       txRef.length > 100 || refs.some((value) => value !== txRef)) {
     return res.status(400).json({ success: false, message: 'A matching transaction reference is required.' });
   }
+  // Record delivery separately from authorization. Only verification can mark an order paid.
+  const payment = await Payment.findOneAndUpdate(
+    { txRef, provider: 'chapa' }, { $set: { notificationReceivedAt: new Date() } },
+    { new: true, timestamps: false }
+  ).select('status');
+  if (!payment) return res.status(404).json({ success: false });
   const { code } = await confirmPayment(txRef, req.io);
+  if (code === 202 || code === 503) watchCheckout(txRef, req.io);
   return res.status(code).json({ success: code === 200 });
 }

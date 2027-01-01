@@ -14,6 +14,11 @@ export const CashierPage = ({ orders = [], onOrderChange }) => {
   const [selectedReceiptOrder, setSelectedReceiptOrder] = useState(null);
   const [viewMode, setViewMode] = useState("cards");
 
+  const activeOrder = selectedPaymentOrder &&
+    (orders.find((o) => o.id === selectedPaymentOrder.id) || selectedPaymentOrder);
+  const showTicket = activeOrder?.status === "PAID" && activeOrder.paymentConfirmed &&
+    activeOrder.paymentMethod === "CHAPA_QR";
+
   const pendingCount = orders.filter((o) => o.status === "PENDING").length;
   const paidCount = orders.filter((o) => o.status === "PAID").length;
   const failedCount = orders.filter((o) => o.status === "FAILED" || o.status === "EXPIRED").length;
@@ -52,9 +57,11 @@ export const CashierPage = ({ orders = [], onOrderChange }) => {
         </div>
       )}
 
-      {selectedPaymentOrder && (
-        <ChapaPaymentModal
-          order={orders.find((o) => o.id === selectedPaymentOrder.id) || selectedPaymentOrder} onClose={() => setSelectedPaymentOrder(null)}
+      {showTicket ? (
+        <ReceiptModal order={activeOrder} onClose={() => setSelectedPaymentOrder(null)} />
+      ) : activeOrder && (
+        <ChapaPaymentModal key={activeOrder.id}
+          order={activeOrder} onClose={() => setSelectedPaymentOrder(null)}
           onOrderChange={onOrderChange}
           onOpenReceipt={(o) => { setSelectedPaymentOrder(null); setSelectedReceiptOrder(o); }}
         />

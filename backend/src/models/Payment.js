@@ -39,6 +39,8 @@ const paymentSchema = new mongoose.Schema(
       default: 'PENDING'
     },
 
+    notificationReceivedAt: Date,
+
     confirmedAt: {
       type: Date
     },
