@@ -40,6 +40,7 @@ export const CashierOrderCard = ({ order, onGeneratePayment, onPrintReceipt }) =
               <span className="font-mono text-xs font-semibold text-stone-700">{item.totalItemPrice} ETB</span>
             </div>
           ))}
+          {order.reviewedAt && <p role="status" className="text-xs font-semibold text-emerald-800">Manager reviewed</p>}
           {order.customerNote && <div className="pt-1.5 mt-1 border-t border-[#5A3E36]/10 text-[11px] text-[#78716C] italic">Note: &ldquo;{order.customerNote}&rdquo;</div>}
         </div>
       </div>

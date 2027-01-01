@@ -14,23 +14,23 @@ export const CartItem = ({ item, onUpdateQty, onRemove }) => (
           <span className="px-1.5 py-0.5 rounded bg-white text-[#5A3E36] font-medium border border-[#5A3E36]/10">{item.serving}</span>
           {item.toppings?.map((top) => (
             <span key={top} className="px-1.5 py-0.5 rounded bg-[#F58FA3]/20 text-[#5A3E36] font-medium">
-              +{top.split(" ")[0]}
+              +{top}
             </span>
           ))}
         </div>
       </div>
-      <button type="button" onClick={() => onRemove(item.id)} className="text-stone-400 hover:text-[#E85D75] transition-colors p-1 cursor-pointer absolute right-2 top-2" title="Remove item">
+      <button type="button" onClick={() => onRemove(item.id)} className="text-stone-400 hover:text-[#E85D75] transition-colors p-2 cursor-pointer absolute right-2 top-2" aria-label={`Remove ${item.name}`}>
         <Trash2 className="w-3.5 h-3.5" />
       </button>
     </div>
 
     <div className="flex items-center justify-between pt-1 border-t border-[#5A3E36]/5">
       <div className="flex items-center bg-white rounded-lg border border-[#5A3E36]/15 p-0.5">
-        <button type="button" onClick={() => onUpdateQty(item.id, item.quantity - 1)} className="w-6 h-6 rounded flex items-center justify-center text-[#5A3E36] hover:bg-[#FFF9F2] cursor-pointer">
+        <button type="button" aria-label={`Decrease ${item.name} quantity`} onClick={() => onUpdateQty(item.id, -1)} className="w-9 h-9 rounded flex items-center justify-center text-[#5A3E36] hover:bg-[#FFF9F2] cursor-pointer">
           <Minus className="w-3 h-3" />
         </button>
         <span className="text-xs font-bold text-[#5A3E36] w-6 text-center">{item.quantity}</span>
-        <button type="button" onClick={() => onUpdateQty(item.id, item.quantity + 1)} className="w-6 h-6 rounded flex items-center justify-center text-[#5A3E36] hover:bg-[#FFF9F2] cursor-pointer">
+        <button type="button" aria-label={`Increase ${item.name} quantity`} onClick={() => onUpdateQty(item.id, 1)} className="w-9 h-9 rounded flex items-center justify-center text-[#5A3E36] hover:bg-[#FFF9F2] cursor-pointer">
           <Plus className="w-3 h-3" />
         </button>
       </div>

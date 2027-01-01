@@ -1,5 +1,9 @@
 # Campus Scoop POS & Restaurant Management System (RMS)
 
+**HCI assignment branch** · [Assessment, course slide references and three-person demonstration](HCI-REVIEW.md)
+
+Run `npm.cmd run demo --prefix backend` from the repository root after installing both packages. Open http://127.0.0.1:5180/ in three fresh tabs. The demo uses a temporary local database and simulated payments. The deployment links below refer to the original app.
+
 A modern, responsive multi-terminal Restaurant Management System designed for artisan gelato parlors and campus cafes. Features real-time multi-screen order synchronization, integrated Chapa Ethiopian digital payments (Telebirr & CBE Birr), printable 80mm ESC/POS thermal receipts, and real-time business analytics.
 
 ---
@@ -21,8 +25,8 @@ Staff authenticate using an interactive 4-digit PIN numpad that automatically ro
 | Role | Staff Member | 4-Digit PIN | Assigned Terminal | Key Capabilities |
 | :--- | :--- | :---: | :---: | :--- |
 | **Attendant** | Abebe Tadesse | `1111` | `/attendant` | Menu browsing, cup size variants, scoop customizations, live cart, submit orders to cashier |
-| **Cashier** | Sara Hailu | `2222` | `/cashier` | Live incoming queue, Chapa QR payment requests, live payment simulator, thermal receipt printing |
-| **Manager** | Dawit Bekele | `9999` | `/manager` | Sales KPIs, SVG trend charts, menu inventory management, expense tracking, staff PIN updates |
+| **Cashier** | Sara Hailu | `2222` | `/cashier` | Live incoming queue, Chapa QR payment requests, local classroom payment simulator, thermal receipt printing |
+| **Manager** | Dawit Bekele | `9999` | `/manager` | Paid order review, sales KPIs, SVG trend charts, menu inventory management, expense tracking, staff PIN updates |
 
 ---
 

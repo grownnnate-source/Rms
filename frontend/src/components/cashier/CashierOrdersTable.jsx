@@ -24,7 +24,7 @@ export const CashierOrdersTable = ({ orders = [], onGeneratePayment, onPrintRece
                   <td className="px-4 py-3.5 font-medium">{order.serverName}</td>
                   <td className="px-4 py-3.5 text-stone-700 max-w-xs"><div className="truncate">{order.items.map((i) => `${i.name} × ${i.quantity}`).join(", ")}</div></td>
                   <td className="px-4 py-3.5 text-right font-black font-mono text-sm text-[#5A3E36]">{order.total} ETB</td>
-                  <td className="px-4 py-3.5"><StatusPill status={order.status} /></td>
+                  <td className="px-4 py-3.5"><StatusPill status={order.status} />{order.reviewedAt && <p role="status" className="text-xs font-semibold text-emerald-800">Manager reviewed</p>}</td>
                   <td className="px-4 py-3.5 text-right">
                     {isPending ? (
                       <button type="button" onClick={() => onGeneratePayment(order)} className="px-3 py-1.5 rounded-lg bg-[#E85D75] hover:bg-[#d44860] text-white font-bold text-xs transition-all inline-flex items-center gap-1.5 cursor-pointer shadow-2xs">

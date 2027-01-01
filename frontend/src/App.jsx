@@ -1,9 +1,9 @@
-import { useState, useEffect, useMemo } from "react";
+import { useState, useEffect, useMemo, useCallback } from "react";
 import { Routes, Route, useLocation, useNavigate, Navigate } from "react-router";
 import { IceCream } from "lucide-react";
 import * as api from "./lib/axios";
 import { socket } from "./lib/axios";
-import { normalizeProduct, normalizeOrder, upsertOrder, computeChartData, addToCart, updateCartQty, formatOrderItems, createFallbackOrder } from "./lib/dataUtils";
+import { normalizeProduct, normalizeOrder, upsertOrder, computeChartData, addToCart, updateCartQty, formatOrderItems } from "./lib/dataUtils";
 import { Navbar } from "./components/Navbar";
 import { HomePage } from "./pages/HomePage";
 import { CashierPage } from "./pages/CashierPage";
@@ -11,12 +11,7 @@ import { ManagerPage } from "./pages/ManagerPage";
 import { LoginPage } from "./pages/LoginPage";
 
 function ProtectedRoute({ user, allowedRoles, children }) {
-  const activeUser = user || (() => {
-    try {
-      const u = localStorage.getItem("rms_user");
-      return u ? JSON.parse(u) : null;
-    } catch { return null; }
-  })();
+  const activeUser = user;
   if (!activeUser) return <Navigate to="/login" replace />;
   if (allowedRoles && !allowedRoles.includes(activeUser.role)) return <Navigate to={`/${activeUser.role}`} replace />;
   return children;
@@ -33,57 +28,99 @@ export default function App() {
 
   const [currentUser, setCurrentUser] = useState(() => {
     try {
-      const t = localStorage.getItem("rms_jwt_token"), u = localStorage.getItem("rms_user");
+      const t = sessionStorage.getItem("rms_jwt_token"), u = sessionStorage.getItem("rms_user");
       return t && u ? JSON.parse(u) : null;
     } catch { return null; }
   });
 
-  const [isAuthChecking, setIsAuthChecking] = useState(() => Boolean(localStorage.getItem("rms_jwt_token")) && !localStorage.getItem("rms_user"));
+  const [isAuthChecking, setIsAuthChecking] = useState(() => Boolean(sessionStorage.getItem("rms_jwt_token")) && !sessionStorage.getItem("rms_user"));
 
-  const handleLogout = () => {
-    localStorage.removeItem("rms_jwt_token");
-    localStorage.removeItem("rms_user");
+  const [connected, setConnected] = useState(false);
+  const [syncError, setSyncError] = useState(false);
+  const [reload, setReload] = useState(0);
+  const handleLogout = useCallback(() => {
+    setOrders([]);
+    setCurrentOrderItems([]);
+    setProducts([]);
+    setStaff([]);
+    setExpenses([]);
+    setSyncError(false);
+    setConnected(false);
+    sessionStorage.removeItem("rms_jwt_token");
+    sessionStorage.removeItem("rms_user");
     setCurrentUser(null);
     navigate("/login", { replace: true });
-  };
+  }, [navigate]);
 
   useEffect(() => {
     let active = true;
     async function init() {
-      if (!localStorage.getItem("rms_jwt_token")) {
-        if (active) { setCurrentUser(null); setIsAuthChecking(false); }
-        return;
-      }
+      if (!sessionStorage.getItem("rms_jwt_token")) return;
       try {
-        const auth = await api.fetchCurrentStaff();
-        if (active && auth?.user) { setCurrentUser(auth.user); localStorage.setItem("rms_user", JSON.stringify(auth.user)); }
-      } catch (err) {
-        if (err.response?.status === 401) { handleLogout(); return; }
+        const { user } = await api.fetchCurrentStaff();
+        if (active && user) {
+          setCurrentUser(user);
+          sessionStorage.setItem("rms_user", JSON.stringify(user));
+        }
+      } catch (error) {
+        if (active && error.response?.status === 401) handleLogout();
       } finally {
         if (active) setIsAuthChecking(false);
       }
-
-      try {
-        const [prods, ords] = await Promise.all([api.fetchProducts(), api.fetchOrders()]);
-        if (active) {
-          if (Array.isArray(prods)) setProducts(prods.map(normalizeProduct));
-          if (Array.isArray(ords)) setOrders(ords.map(normalizeOrder));
-        }
-      } catch (e) { console.warn("Init fetch error:", e.message); }
     }
-
     init();
-    socket.on("order:created", (o) => setOrders((prev) => upsertOrder(prev, o)));
-    socket.on("order:paid", ({ orderId }) => setOrders((prev) => prev.map((o) => (String(o.id) === String(orderId) ? { ...o, status: "PAID", paidAt: new Date().toTimeString().slice(0, 5) } : o))));
-    socket.on("order:updated", (o) => setOrders((prev) => upsertOrder(prev, o)));
+    return () => { active = false; };
+  }, [handleLogout]);
 
+  useEffect(() => {
+    if (!currentUser?.id) return;
+    let active = true;
+    let revision = 0;
+    let loading = false;
+    const sync = async () => {
+      loading = true;
+      const start = ++revision;
+      try {
+        const [products, orders] = await Promise.all([api.fetchProducts(), api.fetchOrders()]);
+        if (!active) return;
+        // An event during the request may be newer than the fetched snapshot.
+        if (start !== revision) return;
+        setProducts(products.map(normalizeProduct));
+        setOrders(orders.map(normalizeOrder));
+        setSyncError(false);
+      } catch (error) {
+        if (!active || start !== revision) return;
+        if (error.response?.status === 401) handleLogout();
+        else setSyncError(true);
+      } finally {
+        if (start === revision) loading = false;
+      }
+    };
+    const connected = () => { setConnected(true); sync(); };
+    const disconnected = () => setConnected(false);
+    const receive = (order) => {
+      if (loading) sync();
+      setOrders((prev) => upsertOrder(prev, order));
+    };
+    socket.on("connect", connected);
+    socket.on("disconnect", disconnected);
+    socket.on("order:created", receive);
+    socket.on("order:updated", receive);
+    socket.on("order:paid", sync);
+    socket.on("order:statusUpdated", sync);
+    socket.connect();
+    sync();
     return () => {
       active = false;
-      socket.off("order:created");
-      socket.off("order:paid");
-      socket.off("order:updated");
+      socket.off("connect", connected);
+      socket.off("disconnect", disconnected);
+      socket.off("order:created", receive);
+      socket.off("order:updated", receive);
+      socket.off("order:paid", sync);
+      socket.off("order:statusUpdated", sync);
+      socket.disconnect();
     };
-  }, [navigate]);
+  }, [currentUser?.id, handleLogout, reload]);
 
   useEffect(() => {
     if (currentUser?.role === "manager") {
@@ -95,27 +132,23 @@ export default function App() {
   const nextOrderNumber = orders.length > 0 ? Math.max(...orders.map((o) => o.orderNumber || 0)) + 1 : 101;
 
   const handleAddToCart = (item) => setCurrentOrderItems((prev) => addToCart(prev, item));
-  const handleUpdateCartItemQty = (idx, delta) => setCurrentOrderItems((prev) => updateCartQty(prev, idx, delta));
-  const handleRemoveCartItem = (idx) => setCurrentOrderItems((prev) => prev.filter((_, i) => i !== idx));
+  const handleUpdateCartItemQty = (id, delta) => setCurrentOrderItems((prev) => updateCartQty(prev, id, delta));
+  const handleRemoveCartItem = (id) => setCurrentOrderItems((prev) => prev.filter((item) => item.id !== id));
   const handleClearCart = () => setCurrentOrderItems([]);
 
   const handleSubmitOrder = async (note = "") => {
     if (currentOrderItems.length === 0) return null;
-    let newOrder;
-    try {
-      const items = formatOrderItems(currentOrderItems, products);
-      const created = await api.createOrder(items, note);
-      if (created) newOrder = normalizeOrder(created);
-    } catch (e) { console.warn("Order err:", e.message); }
-    if (!newOrder) newOrder = createFallbackOrder(currentOrderItems, nextOrderNumber, currentUser?.name, note);
-    setOrders((prev) => upsertOrder(prev, newOrder));
+    const created = await api.createOrder(formatOrderItems(currentOrderItems), note);
+    if (!created?._id) throw new Error("Missing order confirmation");
+    setOrders((prev) => upsertOrder(prev, created));
     setCurrentOrderItems([]);
-    return newOrder;
+    return normalizeOrder(created);
   };
 
-  const handleUpdateOrderStatus = async (orderId, newStatus) => {
-    if (/^[0-9a-fA-F]{24}$/.test(orderId)) api.updateOrderStatus(orderId, newStatus).catch(console.warn);
-    setOrders((prev) => prev.map((o) => (o.id === orderId ? { ...o, status: newStatus, paidAt: newStatus === "PAID" ? new Date().toTimeString().slice(0, 5) : o.paidAt } : o)));
+  const handleOrderChange = (order) => setOrders((prev) => upsertOrder(prev, order));
+  const handleReview = async (id) => {
+    const reviewed = await api.reviewOrder(id);
+    handleOrderChange(reviewed);
   };
 
   const handleAddProduct = async (p) => {
@@ -166,17 +199,23 @@ export default function App() {
   return (
     <div className="min-h-screen flex flex-col bg-[#FFF9F2] text-[#292524] font-sans antialiased selection:bg-[#E85D75] selection:text-white">
       {currentUser && location.pathname !== "/login" && (
-        <Navbar pendingOrdersCount={orders.filter((o) => o.status === "PENDING").length} activeStaffName={currentUser.name ? `${currentUser.name} (${currentUser.role})` : "Staff User"} currentUser={currentUser} onLogout={handleLogout} />
+        <Navbar connected={connected && !syncError} activeStaffName={currentUser.name ? `${currentUser.name} (${currentUser.role})` : "Staff User"} currentUser={currentUser} onLogout={handleLogout} />
       )}
 
+      {currentUser && (syncError || !connected) && (
+        <div role="status" className="no-print bg-amber-100 px-4 py-2 text-sm text-center text-amber-950">
+          {syncError ? "Could not refresh orders." : "Connecting to live orders…"} The queue may be out of date.{" "}
+          <button className="font-bold underline" onClick={() => setReload((n) => n + 1)}>Refresh queue</button>
+        </div>
+      )}
       <main className="flex-1">
         <Routes>
           <Route path="/login" element={currentUser ? <Navigate to={`/${currentUser.role}`} replace /> : <LoginPage onLoginSuccess={setCurrentUser} />} />
           <Route path="/" element={<Navigate to={currentUser ? `/${currentUser.role}` : "/login"} replace />} />
           <Route path="/server" element={<Navigate to="/attendant" replace />} />
           <Route path="/attendant" element={<ProtectedRoute user={currentUser} allowedRoles={["attendant", "manager"]}><HomePage products={products} currentOrderItems={currentOrderItems} onAddToCart={handleAddToCart} onUpdateCartItemQty={handleUpdateCartItemQty} onRemoveCartItem={handleRemoveCartItem} onClearCart={handleClearCart} onSubmitOrder={handleSubmitOrder} recentOrders={orders} nextOrderNumber={nextOrderNumber} /></ProtectedRoute>} />
-          <Route path="/cashier" element={<ProtectedRoute user={currentUser} allowedRoles={["cashier", "manager"]}><CashierPage orders={orders} onUpdateOrderStatus={handleUpdateOrderStatus} /></ProtectedRoute>} />
-          <Route path="/manager" element={<ProtectedRoute user={currentUser} allowedRoles={["manager"]}><ManagerPage products={products} orders={orders} expenses={expenses} staff={staff} dailySales={dailySales} monthlySales={monthlySales} yearlySales={yearlySales} onAddProduct={handleAddProduct} onUpdateProduct={handleUpdateProduct} onDeleteProduct={handleDeleteProduct} onToggleProductAvailability={handleToggleProductAvailability} onAddExpense={handleAddExpense} onDeleteExpense={handleDeleteExpense} onUpdateStaffPin={handleUpdateStaffPin} /></ProtectedRoute>} />
+          <Route path="/cashier" element={<ProtectedRoute user={currentUser} allowedRoles={["cashier", "manager"]}><CashierPage orders={orders} onOrderChange={handleOrderChange} /></ProtectedRoute>} />
+          <Route path="/manager" element={<ProtectedRoute user={currentUser} allowedRoles={["manager"]}><ManagerPage onReview={handleReview} products={products} orders={orders} expenses={expenses} staff={staff} dailySales={dailySales} monthlySales={monthlySales} yearlySales={yearlySales} onAddProduct={handleAddProduct} onUpdateProduct={handleUpdateProduct} onDeleteProduct={handleDeleteProduct} onToggleProductAvailability={handleToggleProductAvailability} onAddExpense={handleAddExpense} onDeleteExpense={handleDeleteExpense} onUpdateStaffPin={handleUpdateStaffPin} /></ProtectedRoute>} />
           <Route path="*" element={<Navigate to={currentUser ? `/${currentUser.role}` : "/login"} replace />} />
         </Routes>
       </main>

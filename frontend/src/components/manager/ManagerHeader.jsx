@@ -33,13 +33,6 @@ export const ManagerHeader = ({ activeTab, onOpenAddProduct, onOpenAddExpense })
           </button>
         )}
 
-        <div className="flex items-center gap-2 pl-2 border-l border-stone-200">
-          <div className="w-8 h-8 rounded-xl bg-[#5A3E36] text-[#FFF9F2] font-bold text-xs flex items-center justify-center shadow-xs">SH</div>
-          <div className="hidden sm:block text-left">
-            <div className="text-xs font-bold text-[#5A3E36]">Prof. Selamawit H.</div>
-            <div className="text-[10px] text-[#78716C]">Store Manager</div>
-          </div>
-        </div>
       </div>
     </header>
   );

@@ -80,6 +80,9 @@ const orderSchema = new mongoose.Schema(
       enum: ['CREATED', 'PAYMENT_PENDING', 'PAID', 'COMPLETED', 'CANCELLED'],
       default: 'CREATED'
     },
+    // A review acknowledges a paid order without changing its financial status.
+    reviewedAt: Date,
+    reviewedBy: { type: mongoose.Schema.Types.ObjectId, ref: 'User' },
     // Reference to payment record once created
     payment: {
       type: mongoose.Schema.Types.ObjectId,

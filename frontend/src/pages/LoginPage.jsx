@@ -41,6 +41,7 @@ export const LoginPage = ({ onLoginSuccess }) => {
 
   useEffect(() => {
     const onKey = (e) => {
+      if (isLoading) return;
       if (e.key >= "0" && e.key <= "9") handleKeyPress(e.key);
       else if (e.key === "Backspace") { setPin((p) => p.slice(0, -1)); setErrorMsg(""); }
       else if (e.key === "Escape") { setPin(""); setErrorMsg(""); }
@@ -48,7 +49,7 @@ export const LoginPage = ({ onLoginSuccess }) => {
     };
     window.addEventListener("keydown", onKey);
     return () => window.removeEventListener("keydown", onKey);
-  }, [handleKeyPress, pin, attemptLogin]);
+  }, [handleKeyPress, pin, attemptLogin, isLoading]);
 
   return (
     <div className="min-h-screen bg-[#FFF9F2] flex items-center justify-center p-4">
@@ -84,7 +85,7 @@ export const LoginPage = ({ onLoginSuccess }) => {
           </div>
 
           {errorMsg && (
-            <div className="mb-3 text-xs font-semibold text-rose-600 flex items-center gap-1.5 animate-in fade-in">
+            <div role="alert" className="mb-3 text-xs font-semibold text-rose-600 flex items-center gap-1.5 animate-in fade-in">
               <AlertCircle className="w-4 h-4 shrink-0" />
               <span>{errorMsg}</span>
             </div>
@@ -94,6 +95,7 @@ export const LoginPage = ({ onLoginSuccess }) => {
             {[1, 2, 3, 4, 5, 6, 7, 8, 9, "Clear", 0, "Del"].map((key) => (
               <button
                 key={key}
+                aria-label={key === "Del" ? "Delete last digit" : undefined}
                 type="button"
                 disabled={isLoading || (typeof key === "string" && pin.length === 0)}
                 onClick={() => {

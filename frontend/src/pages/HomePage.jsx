@@ -22,7 +22,8 @@ export const HomePage = ({
   const [activeCustomizingProduct, setActiveCustomizingProduct] = useState(null);
   const [customerNote, setCustomerNote] = useState("");
   const [lastSubmittedOrder, setLastSubmittedOrder] = useState(null);
-  const [showSubmissionSuccess, setShowSubmissionSuccess] = useState(false);
+  const [sending, setSending] = useState(false);
+  const [sendError, setSendError] = useState("");
 
   const filteredProducts = products.filter((p) => {
     const matchCat = selectedCategory === p.category;
@@ -44,27 +45,42 @@ export const HomePage = ({
     else onAddToCart(makeItem(p));
   };
 
-  const handleQuickSubmit = () => {
-    if (currentOrderItems.length === 0) return;
-    const submitted = onSubmitOrder(customerNote);
-    if (submitted) {
-      setLastSubmittedOrder(submitted);
-      setShowSubmissionSuccess(true);
+  const clearCart = () => {
+    if (window.confirm("Clear all items and instructions from this order?")) {
+      onClearCart();
       setCustomerNote("");
-      setTimeout(() => setShowSubmissionSuccess(false), 4000);
+      setSendError("");
+    }
+  };
+
+  const handleQuickSubmit = async () => {
+    if (!currentOrderItems.length || sending) return;
+    setSending(true);
+    setLastSubmittedOrder(null);
+    setSendError("");
+    try {
+      const submitted = await onSubmitOrder(customerNote);
+      setLastSubmittedOrder(submitted);
+      setCustomerNote("");
+    } catch {
+      setSendError("No confirmation received. Your cart is saved on this screen. Check the cashier queue before retrying to avoid a duplicate.");
+    } finally {
+      setSending(false);
     }
   };
 
   return (
     <div className="max-w-7xl mx-auto p-3 sm:p-4 lg:p-6 pb-20">
-      <HomeTopBar
-        nextOrderNumber={nextOrderNumber} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
-        onClearCart={onClearCart} hasCartItems={currentOrderItems.length > 0} showSubmissionSuccess={showSubmissionSuccess}
-        lastSubmittedOrder={lastSubmittedOrder} onDismissSuccess={() => setShowSubmissionSuccess(false)}
-      />
-
+      <div inert={sending}>
+        <HomeTopBar
+          nextOrderNumber={nextOrderNumber} searchQuery={searchQuery} setSearchQuery={setSearchQuery}
+          onClearCart={clearCart} hasCartItems={currentOrderItems.length > 0} showSubmissionSuccess={!!lastSubmittedOrder}
+          lastSubmittedOrder={lastSubmittedOrder} onDismissSuccess={() => setLastSubmittedOrder(null)}
+        />
+      </div>
       <div className="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
-        <div className="lg:col-span-7 xl:col-span-8 space-y-4">
+        <div inert={sending} className="lg:col-span-7 xl:col-span-8 space-y-4">
+          <RecentOrdersBar recentOrders={recentOrders} />
           <CategoryTabs selectedCategory={selectedCategory} onSelectCategory={setSelectedCategory} products={products} />
           <div className="grid grid-cols-1 sm:grid-cols-2 xl:grid-cols-3 gap-3.5">
             {filteredProducts.map((p) => <ProductCard key={p.id} product={p} onProductClick={handleProductCardClick} onAddCupWithSize={handleAddCupWithSize} />)}
@@ -74,12 +90,12 @@ export const HomePage = ({
               <Sparkles className="w-8 h-8 text-[#F58FA3] mx-auto mb-2 opacity-70" /><p className="text-sm font-bold text-[#5A3E36]">No items found</p><p className="text-xs text-[#78716C] mt-1">Try switching category tabs or clearing search.</p>
             </div>
           )}
-          <RecentOrdersBar recentOrders={recentOrders} />
+
         </div>
 
         <div className="lg:col-span-5 xl:col-span-4">
-          <CartSidebar
-            nextOrderNumber={nextOrderNumber} cartItems={currentOrderItems} onClearCart={onClearCart}
+          <CartSidebar sending={sending} sendError={sendError}
+            nextOrderNumber={nextOrderNumber} cartItems={currentOrderItems} onClearCart={clearCart}
             onUpdateQty={onUpdateCartItemQty} onRemoveItem={onRemoveCartItem} customerNote={customerNote}
             setCustomerNote={setCustomerNote} onSubmitOrder={handleQuickSubmit}
           />

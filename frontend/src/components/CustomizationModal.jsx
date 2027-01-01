@@ -46,7 +46,7 @@ export const CustomizationModal = ({ product, products = [], onClose, onAddToCar
             <ProductIcon category={product.category} iconName={product.iconName} colorAccent={product.colorAccent} className="w-6 h-6" />
             <div><h2 className="text-lg font-bold text-[#5A3E36]">{product.name}</h2><p className="text-xs text-[#78716C]">{product.description}</p></div>
           </div>
-          <button type="button" onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[#78716C] hover:text-[#5A3E36] hover:bg-[#5A3E36]/10 cursor-pointer"><X className="w-5 h-5" /></button>
+          <button type="button" aria-label="Close customization" onClick={onClose} className="w-8 h-8 rounded-full flex items-center justify-center text-[#78716C] hover:text-[#5A3E36] hover:bg-[#5A3E36]/10 cursor-pointer"><X className="w-5 h-5" /></button>
         </div>
 
         <div className="p-6 space-y-6 overflow-y-auto">
@@ -58,7 +58,7 @@ export const CustomizationModal = ({ product, products = [], onClose, onAddToCar
               </div>
               <div className="grid grid-cols-4 gap-2">
                 {[1, 2, 3, 4].map((num) => (
-                  <button key={num} type="button" onClick={() => setScoops(num)} className={`py-2.5 px-3 rounded-xl border font-bold text-xs transition-all flex flex-col items-center cursor-pointer ${scoops === num ? "border-[#E85D75] bg-[#E85D75] text-white shadow-xs" : "border-[#5A3E36]/15 bg-white text-[#5A3E36] hover:border-[#5A3E36]/30"}`}>
+                  <button key={num} aria-pressed={scoops === num} type="button" onClick={() => setScoops(num)} className={`py-2.5 px-3 rounded-xl border font-bold text-xs transition-all flex flex-col items-center cursor-pointer ${scoops === num ? "border-[#E85D75] bg-[#E85D75] text-white shadow-xs" : "border-[#5A3E36]/15 bg-white text-[#5A3E36] hover:border-[#5A3E36]/30"}`}>
                     <span className="text-sm">{num} {num === 1 ? "Scoop" : "Scoops"}</span>
                     <span className={`text-[10px] mt-0.5 font-mono ${scoops === num ? "text-white/90" : "text-[#78716C]"}`}>{num * product.price} ETB</span>
                   </button>
@@ -75,7 +75,7 @@ export const CustomizationModal = ({ product, products = [], onClose, onAddToCar
                   { id: "Cone", label: "Waffle Cone", price: "FREE (+0 ETB)", desc: "Fresh rolled cone included at no extra cost", active: "border-[#65A30D] bg-[#65A30D]/10 ring-[#65A30D]", badge: "bg-[#65A30D]/20 text-[#4D7C0F]" },
                   { id: "Cup", label: "Paper Cup", price: `+${selectedCup.price} ETB`, desc: `Insulated paper cup (${selectedCup.size.toUpperCase()})`, active: "border-[#E85D75] bg-[#F58FA3]/15 ring-[#E85D75]", badge: "bg-[#E85D75]/15 text-[#E85D75]" }
                 ].map((c) => (
-                  <button key={c.id} type="button" onClick={() => setServing(c.id)} className={`py-3 px-3.5 rounded-xl border text-left transition-all cursor-pointer ${serving === c.id ? `${c.active} text-[#5A3E36] shadow-xs ring-1` : "border-[#5A3E36]/15 bg-white text-[#78716C] hover:border-[#5A3E36]/30"}`}>
+                  <button key={c.id} aria-pressed={serving === c.id} type="button" onClick={() => setServing(c.id)} className={`py-3 px-3.5 rounded-xl border text-left transition-all cursor-pointer ${serving === c.id ? `${c.active} text-[#5A3E36] shadow-xs ring-1` : "border-[#5A3E36]/15 bg-white text-[#78716C] hover:border-[#5A3E36]/30"}`}>
                     <div className="flex items-center justify-between mb-1"><span className="text-sm font-bold text-[#5A3E36]">{c.label}</span><span className={`text-[10px] font-bold px-1.5 py-0.5 rounded ${c.badge}`}>{c.price}</span></div>
                     <p className="text-xs text-[#78716C]">{c.desc}</p>
                   </button>
@@ -87,7 +87,7 @@ export const CustomizationModal = ({ product, products = [], onClose, onAddToCar
                   <div className="flex items-center justify-between text-xs"><span className="font-bold text-[#5A3E36]">Cup Sizes & Prices:</span><span className="text-[11px] text-[#78716C]">Select cup container size</span></div>
                   <div className="grid grid-cols-4 gap-2">
                     {cupSizes.map((cs) => (
-                      <button key={cs.size} type="button" onClick={() => setCupSize(cs.size)} className={`py-2 px-1.5 rounded-lg border text-center transition-all cursor-pointer ${cupSize === cs.size ? "border-[#E85D75] bg-[#E85D75] text-white font-bold shadow-xs" : "border-[#5A3E36]/15 bg-white text-[#5A3E36] hover:border-[#5A3E36]/30 font-medium"}`}>
+                      <button key={cs.size} aria-pressed={cupSize === cs.size} type="button" onClick={() => setCupSize(cs.size)} className={`py-2 px-1.5 rounded-lg border text-center transition-all cursor-pointer ${cupSize === cs.size ? "border-[#E85D75] bg-[#E85D75] text-white font-bold shadow-xs" : "border-[#5A3E36]/15 bg-white text-[#5A3E36] hover:border-[#5A3E36]/30 font-medium"}`}>
                         <div className="text-xs font-bold uppercase">{cs.size}</div>
                         <div className={`text-[10px] mt-0.5 ${cupSize === cs.size ? "text-white/90" : "text-[#E85D75] font-semibold"}`}>+{cs.price} ETB</div>
                       </button>
@@ -108,7 +108,7 @@ export const CustomizationModal = ({ product, products = [], onClose, onAddToCar
                 {toppingOptions.map((t) => {
                   const checked = selectedToppings.includes(t.name);
                   return (
-                    <button key={t.name} type="button" onClick={() => toggleTopping(t.name)} className={`flex items-center justify-between p-2.5 rounded-xl border text-left transition-all cursor-pointer ${checked ? "border-[#E85D75] bg-[#FFF9F2] text-[#5A3E36] ring-1 ring-[#E85D75]/50" : "border-[#5A3E36]/15 bg-white text-[#78716C] hover:border-[#5A3E36]/30"}`}>
+                    <button key={t.name} aria-pressed={checked} type="button" onClick={() => toggleTopping(t.name)} className={`flex items-center justify-between p-2.5 rounded-xl border text-left transition-all cursor-pointer ${checked ? "border-[#E85D75] bg-[#FFF9F2] text-[#5A3E36] ring-1 ring-[#E85D75]/50" : "border-[#5A3E36]/15 bg-white text-[#78716C] hover:border-[#5A3E36]/30"}`}>
                       <div className="flex items-center gap-2.5">
                         <div className={`w-4 h-4 rounded border flex items-center justify-center ${checked ? "bg-[#E85D75] border-[#E85D75]" : "border-stone-300 bg-white"}`}>
                           {checked && <Check className="w-3 h-3 text-white stroke-[3]" />}
@@ -126,9 +126,9 @@ export const CustomizationModal = ({ product, products = [], onClose, onAddToCar
           <div className="flex items-center justify-between pt-4 border-t border-[#5A3E36]/10">
             <div><label className="block text-xs font-bold text-[#5A3E36]">Order Quantity</label><span className="text-[11px] text-[#78716C]">Multiplies this configured item</span></div>
             <div className="flex items-center gap-2 bg-[#FFF9F2] p-1 rounded-xl border border-[#5A3E36]/10">
-              <button type="button" onClick={() => setQuantity(Math.max(1, quantity - 1))} disabled={quantity <= 1} className="w-8 h-8 rounded-lg bg-white border border-[#5A3E36]/15 flex items-center justify-center text-[#5A3E36] disabled:opacity-30 cursor-pointer"><Minus className="w-3.5 h-3.5" /></button>
+              <button type="button" aria-label="Decrease order quantity" onClick={() => setQuantity(Math.max(1, quantity - 1))} disabled={quantity <= 1} className="w-8 h-8 rounded-lg bg-white border border-[#5A3E36]/15 flex items-center justify-center text-[#5A3E36] disabled:opacity-30 cursor-pointer"><Minus className="w-3.5 h-3.5" /></button>
               <span className="font-bold text-base text-[#5A3E36] w-10 text-center">{quantity}</span>
-              <button type="button" onClick={() => setQuantity(quantity + 1)} className="w-8 h-8 rounded-lg bg-white border border-[#5A3E36]/15 flex items-center justify-center text-[#5A3E36] cursor-pointer"><Plus className="w-3.5 h-3.5" /></button>
+              <button type="button" aria-label="Increase order quantity" onClick={() => setQuantity(quantity + 1)} className="w-8 h-8 rounded-lg bg-white border border-[#5A3E36]/15 flex items-center justify-center text-[#5A3E36] cursor-pointer"><Plus className="w-3.5 h-3.5" /></button>
             </div>
           </div>
         </div>

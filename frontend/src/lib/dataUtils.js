@@ -34,8 +34,10 @@ export function normalizeOrder(o) {
     createdAt: (o.createdAt ? new Date(o.createdAt) : new Date()).toISOString().replace("T", " ").slice(0, 16),
     serverName: o.attendant?.name || o.serverName || "Attendant Staff", cashierName: o.cashierName || "Counter Cashier",
     status, items, subtotal, tax: o.tax ? Number(o.tax) : total - subtotal, total,
-    paymentMethod: o.payment?.paymentMethod || o.paymentMethod || "CHAPA_QR",
-    chapaTxRef: o.payment?.txRef || o.chapaTxRef || `RMS-${num}-${Date.now()}`,
+    reviewedAt: o.reviewedAt || null,
+    paymentMethod: o.payment?.provider === "demo" || o.payment?.rawResponse?.simulated ? "DEMO"
+      : o.payment?.provider === "chapa" ? "CHAPA_QR" : o.payment?.provider?.toUpperCase() || o.paymentMethod || "—",
+    chapaTxRef: o.payment?.txRef || o.chapaTxRef || "—",
     customerNote: o.customerNote || o.note || ""
   };
 }
@@ -72,7 +74,7 @@ export function computeChartData(paidOrders, period) {
 
 export function addToCart(cart, item) {
   const tKey = (arr) => JSON.stringify((arr || []).slice().sort());
-  const idx = cart.findIndex((i) => i.productId === item.productId && i.serving === item.serving && i.scoops === item.scoops && tKey(i.toppings) === tKey(item.toppings));
+  const idx = cart.findIndex((i) => i.productId === item.productId && i.serving === item.serving && i.cupSize === item.cupSize && i.scoops === item.scoops && tKey(i.toppings) === tKey(item.toppings));
   if (idx > -1) {
     const updated = [...cart], cur = updated[idx], qty = cur.quantity + item.quantity;
     updated[idx] = { ...cur, quantity: qty, totalItemPrice: (cur.totalItemPrice / cur.quantity) * qty };
@@ -81,7 +83,8 @@ export function addToCart(cart, item) {
   return [...cart, item];
 }
 
-export function updateCartQty(cart, index, delta) {
+export function updateCartQty(cart, id, delta) {
+  const index = cart.findIndex((item) => item.id === id);
   const cur = cart[index];
   if (!cur) return cart;
   const qty = cur.quantity + delta;
@@ -91,21 +94,10 @@ export function updateCartQty(cart, index, delta) {
   return updated;
 }
 
-export function formatOrderItems(items, products = []) {
-  const fallbackId = products.find((p) => /^[0-9a-fA-F]{24}$/.test(p.id))?.id;
+export function formatOrderItems(items) {
   return items.map((i) => ({
-    product: /^[0-9a-fA-F]{24}$/.test(i.productId) ? i.productId : (fallbackId || i.productId),
+    product: i.productId,
     name: i.name, unitPrice: i.unitPrice, quantity: i.quantity,
     options: { scoops: i.scoops || 1, containerType: i.serving?.includes("Cone") ? "Cone" : "Cup", cupSize: i.cupSize || "", toppings: i.toppings || [] }
   }));
-}
-
-export function createFallbackOrder(items, orderNumber, serverName = "Attendant Staff", note = "") {
-  const subtotal = items.reduce((s, i) => s + i.totalItemPrice, 0), tax = Math.round(subtotal * 0.15);
-  return {
-    id: `ord-${Date.now()}`, orderNumber, createdAt: new Date().toISOString().replace("T", " ").slice(0, 16),
-    serverName: serverName || "Attendant Staff", cashierName: "Counter Cashier", status: "PENDING",
-    items: [...items], subtotal, tax, total: subtotal + tax, paymentMethod: "CHAPA_QR",
-    chapaTxRef: `RMS-${orderNumber}-${Date.now()}`, customerNote: (note || "").trim()
-  };
 }

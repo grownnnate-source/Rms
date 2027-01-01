@@ -34,51 +34,56 @@ export async function initializePayment(req, res) {
     let checkoutUrl = '';
     let rawResponse = {};
 
-    try {
-      const chapaRes = await axios.post(
-        `${CHAPA_API_URL}/transaction/initialize`,
-        {
-          amount: order.totalAmount,
-          currency: 'ETB',
-          tx_ref: txRef,
-          callback_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/payment-callback`,
-          return_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/cashier?tx_ref=${txRef}`,
-          customization: {
-            title: 'Campus Scoop',
-            description: `Order ${cleanOrderNum}`
+    const demo = process.env.RMS_DEMO_PAYMENTS === 'true' && process.env.NODE_ENV !== 'production';
+    if (demo) {
+      rawResponse = { simulated: true };
+    } else {
+      try {
+        const chapaRes = await axios.post(
+          `${CHAPA_API_URL}/transaction/initialize`,
+          {
+            amount: order.totalAmount,
+            currency: 'ETB',
+            tx_ref: txRef,
+            callback_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/payment-callback`,
+            return_url: `${process.env.CLIENT_URL || 'http://localhost:5173'}/cashier?tx_ref=${txRef}`,
+            customization: {
+              title: 'Campus Scoop',
+              description: `Order ${cleanOrderNum}`
+            },
+            email: req.body?.email || 'customer@gmail.com',
+            phone_number: req.body?.phone_number || '0911223344',
+            first_name: 'Walk-in',
+            last_name: 'Customer'
           },
-          email: req.body?.email || 'customer@gmail.com',
-          phone_number: req.body?.phone_number || '0911223344',
-          first_name: 'Walk-in',
-          last_name: 'Customer'
-        },
-        {
-          headers: {
-            Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}`
-          },
-          timeout: 8000
-        }
-      );
+          {
+            headers: {
+              Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}`
+            },
+            timeout: 8000
+          }
+        );
 
-      if (chapaRes.data && chapaRes.data.status === 'success') {
-        checkoutUrl = chapaRes.data.data.checkout_url;
-        rawResponse = chapaRes.data;
-        console.log(`Chapa live checkout generated for ${order.orderNumber}:`, checkoutUrl);
+        if (chapaRes.data && chapaRes.data.status === 'success') {
+          checkoutUrl = chapaRes.data.data.checkout_url;
+          rawResponse = chapaRes.data;
+          console.log(`Chapa live checkout generated for ${order.orderNumber}:`, checkoutUrl);
+        }
+      } catch (chapaError) {
+        console.warn(
+          'Chapa API call issue:',
+          chapaError.response?.data || chapaError.message
+        );
+        return res.status(502).json({ success: false, message: 'Could not start Chapa checkout. Try again.' });
       }
-    } catch (chapaError) {
-      console.warn(
-        'Chapa API call issue:',
-        chapaError.response?.data || chapaError.message
-      );
-      checkoutUrl = `https://checkout.chapa.co/checkout/test-payment/${txRef}`;
-      rawResponse = {
-        note: 'Defense test fallback',
-        error: chapaError.response?.data || chapaError.message
-      };
+    }
+
+    if (!demo && !checkoutUrl) {
+      return res.status(502).json({ success: false, message: 'Chapa did not return a checkout link.' });
     }
 
     // Generate scannable QR Code as Data URI for instant display on Cashier screen
-    const qrCodeDataUrl = await QRCode.toDataURL(checkoutUrl, {
+    const qrCodeDataUrl = demo ? null : await QRCode.toDataURL(checkoutUrl, {
       width: 280,
       margin: 2,
       color: {
@@ -92,7 +97,7 @@ export async function initializePayment(req, res) {
       order: order._id,
       amount: order.totalAmount,
       currency: 'ETB',
-      provider: 'chapa',
+      provider: demo ? 'demo' : 'chapa',
       txRef,
       status: 'PENDING',
       rawResponse
@@ -115,6 +120,7 @@ export async function initializePayment(req, res) {
       success: true,
       message: 'Chapa payment initialized',
       txRef,
+      demo,
       checkoutUrl,
       qrCode: qrCodeDataUrl,
       order: {
@@ -155,34 +161,26 @@ export async function verifyPayment(req, res) {
     let chapaReference = '';
     let responseData = {};
 
-    try {
-      const chapaRes = await axios.get(
-        `${CHAPA_API_URL}/transaction/verify/${txRef}`,
-        {
-          headers: {
-            Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}`
-          },
-          timeout: 8000
-        }
-      );
-
-      responseData = chapaRes.data;
-      if (chapaRes.data && chapaRes.data.status === 'success') {
-        isSuccess = true;
-        chapaReference = chapaRes.data.data?.reference || '';
+    if (payment.provider === 'demo') {
+      if (process.env.RMS_DEMO_PAYMENTS !== 'true' || process.env.NODE_ENV === 'production' || req.query.simulate !== 'true') {
+        return res.status(400).json({ success: false, message: 'Demo payments are disabled.' });
       }
-    } catch (chapaError) {
-      // In development / oral defense demo mode: allow verification if queried with ?simulate=true
-      if (req.query.simulate === 'true' || process.env.NODE_ENV === 'development') {
-        isSuccess = true;
-        chapaReference = `DEMO-CHAPA-${Date.now()}`;
-        responseData = { simulated: true, message: 'Verified via defense presentation mode' };
-      } else {
-        return res.status(400).json({
-          success: false,
-          message: 'Payment verification failed with provider',
-          error: chapaError.message
+      isSuccess = true;
+      chapaReference = `DEMO-${Date.now()}`;
+      responseData = { simulated: true };
+    } else {
+      try {
+        const result = await axios.get(`${CHAPA_API_URL}/transaction/verify/${txRef}`, {
+          headers: { Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}` },
+          timeout: 8000
         });
+        responseData = result.data;
+        const details = responseData?.data;
+        isSuccess = responseData?.status === 'success' && details?.status === 'success' &&
+          details.tx_ref === txRef && Number(details.amount) === payment.amount && details.currency === payment.currency;
+        chapaReference = details?.reference || '';
+      } catch {
+        return res.status(502).json({ success: false, message: 'Payment could not be verified. Check the payment before trying again.' });
       }
     }
 

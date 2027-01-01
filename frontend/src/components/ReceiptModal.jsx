@@ -11,7 +11,7 @@ export const ReceiptModal = ({ order, onClose }) => {
       "--------------------------------",
       ...order.items.map((i) => `${i.name} (x${i.quantity}) - ${i.totalItemPrice} ETB`),
       "--------------------------------",
-      `Subtotal: ${order.subtotal} ETB\nCampus Tax: ${order.tax} ETB\nTOTAL: ${order.total} ETB\nSTATUS: ${order.status}\nCHAPA REF: ${order.chapaTxRef}`,
+      `Subtotal: ${order.subtotal} ETB\nCampus Tax: ${order.tax} ETB\nTOTAL: ${order.total} ETB\nSTATUS: ${order.status}\nMETHOD: ${order.paymentMethod}\nREF: ${order.chapaTxRef}`,
       "================================\nThank you for your sweet visit! \n================================"
     ].join("\n");
     navigator.clipboard?.writeText(textLines);
@@ -24,7 +24,7 @@ export const ReceiptModal = ({ order, onClose }) => {
       <div className="bg-white w-full max-w-md rounded-2xl shadow-2xl border border-[#5A3E36]/15 overflow-hidden flex flex-col max-h-[95vh]" onClick={(e) => e.stopPropagation()}>
         <div className="no-print flex items-center justify-between px-5 py-3.5 border-b border-stone-200 bg-[#FFF9F2]">
           <div className="flex items-center gap-2"><Printer className="w-4 h-4 text-[#5A3E36]" /><h3 className="font-bold text-sm text-[#5A3E36]">Printable Receipt Slip</h3></div>
-          <button type="button" onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center text-stone-500 hover:text-[#5A3E36] hover:bg-stone-200 cursor-pointer"><X className="w-4 h-4" /></button>
+          <button type="button" aria-label="Close receipt" onClick={onClose} className="w-7 h-7 rounded-full flex items-center justify-center text-stone-500 hover:text-[#5A3E36] hover:bg-stone-200 cursor-pointer"><X className="w-4 h-4" /></button>
         </div>
 
         <div className="p-6 overflow-y-auto bg-stone-100 flex justify-center">
@@ -33,7 +33,7 @@ export const ReceiptModal = ({ order, onClose }) => {
               <h2 className="font-bold text-sm tracking-wider text-black">CAMPUS SCOOP GELATO</h2>
               <p className="text-[11px] text-stone-600">University Student Center, Level 1</p>
               <p className="text-[10px] text-stone-500">TIN: 0094821034 &bull; Tel: +251 91 122 3344</p>
-              <div className="pt-1 text-[11px] font-bold">*** CASH REGISTER RECEIPT ***</div>
+              <div className="pt-1 text-[11px] font-bold">{order.paymentMethod === "DEMO" ? "DEMO RECEIPT • NO MONEY TRANSFERRED" : "CASH REGISTER RECEIPT"}</div>
             </div>
 
             <div className="text-[11px] space-y-0.5 border-b border-dashed border-stone-400 pb-2">
@@ -63,7 +63,7 @@ export const ReceiptModal = ({ order, onClose }) => {
             <div className="text-[10px] space-y-0.5 text-stone-600 border-b border-dashed border-stone-400 pb-2">
               <div className="flex justify-between"><span>SETTLEMENT:</span><span className="font-bold uppercase text-black">{order.paymentMethod}</span></div>
               <div className="flex justify-between"><span>TX REF:</span><span className="font-mono">{order.chapaTxRef}</span></div>
-              <div className="flex justify-between"><span>STATUS:</span><span className="font-bold text-[#4D7C0F]">PAID &bull; VERIFIED</span></div>
+              <div className="flex justify-between"><span>STATUS:</span><span className="font-bold text-[#4D7C0F]">{order.status}</span></div>
             </div>
 
             <div className="text-center pt-2 space-y-1 text-[10px] text-stone-500">

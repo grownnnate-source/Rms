@@ -1,7 +1,7 @@
 /**
  * @file seed.js
  * @description Database seeder script.
- * Populates MongoDB Atlas with initial staff accounts and ice cream shop menu items.
+ * Populates MongoDB with initial staff accounts and ice cream shop menu items.
  */
 
 import mongoose from 'mongoose';
@@ -153,21 +153,21 @@ const initialProducts = [
 
 async function seedDatabase() {
   try {
-    console.log('🍃 Connecting to MongoDB Atlas...');
+    console.log('🍃 Connecting to MongoDB...');
     await mongoose.connect(process.env.MONGO_URI);
-    console.log('✅ Connected to MongoDB Atlas');
+    console.log('✅ Connected to MongoDB');
 
     // 1. Clear existing products and staff
     console.log('🧹 Clearing previous products and users...');
     await Product.deleteMany({});
     await User.deleteMany({});
 
-    // 2. Insert staff accounts (triggers bcrypt pre-save hook for PIN hashing)
+    // 2. Insert staff accounts
     console.log('👤 Seeding Staff Users...');
     for (const staff of staffUsers) {
       await User.create(staff);
     }
-    console.log(`✅ Seeded ${staffUsers.length} staff members (Abebe: 1111, Sara: 2222, Dawit: 9999)`);
+    console.log(`✅ Seeded ${staffUsers.length} staff members`);
 
     // 3. Insert products
     console.log('🍦 Seeding Products Catalog...');
