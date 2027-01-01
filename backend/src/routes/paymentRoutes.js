@@ -3,7 +3,7 @@ import {
   initializePayment,
   verifyPayment,
   processCashPayment,
-  chapaWebhook
+  chapaNotification
 } from '../controllers/paymentController.js';
 import { protect, authorize } from '../middlewares/authMiddleware.js';
 
@@ -18,7 +18,8 @@ router.get('/verify/:txRef', protect, authorize('cashier', 'manager'), verifyPay
 // Process in-person Cash payment
 router.post('/cash/:orderId', protect, authorize('cashier', 'manager'), processCashPayment);
 
-// Chapa Webhook listener
-router.post('/webhook', chapaWebhook);
+// Chapa sends a GET callback. The optional webhook is a separate POST.
+router.get(['/callback', '/callback/:txRef'], chapaNotification);
+router.post(['/webhook', '/callback', '/callback/:txRef'], chapaNotification);
 
 export default router;

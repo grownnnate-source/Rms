@@ -1,0 +1,139 @@
+import test from 'node:test';
+import assert from 'node:assert/strict';
+import { once, EventEmitter } from 'node:events';
+import { randomUUID } from 'node:crypto';
+import axios from 'axios';
+import jwt from 'jsonwebtoken';
+import dotenv from 'dotenv';
+import express from 'express';
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server-core';
+import User from '../src/models/User.js';
+import Payment from '../src/models/Payment.js';
+import Order from '../src/models/Order.js';
+import payments from '../src/routes/paymentRoutes.js';
+
+test('Chapa checkout and server confirmation with an isolated provider stub', async (t) => {
+  dotenv.config({ path: '.env.demo.local', quiet: true });
+  process.env.NODE_ENV = 'test';
+  process.env.RMS_DEMO_PAYMENTS = 'false';
+  process.env.JWT_SECRET = randomUUID();
+  process.env.CHAPA_SECRET_KEY = randomUUID();
+  process.env.RENDER_EXTERNAL_URL = 'https://api.example.test';
+  delete process.env.PUBLIC_BACKEND_URL;
+
+  const db = await MongoMemoryServer.create();
+  t.after(async () => {
+    await mongoose.disconnect();
+    await db.stop();
+  });
+  await mongoose.connect(db.getUri('chapa_test'));
+  const staff = await User.create({ role: 'cashier', name: 'Test cashier', pin: '4932' });
+  const token = jwt.sign({ id: staff.id }, process.env.JWT_SECRET);
+  const events = new EventEmitter();
+  const paid = [];
+  events.on('order:paid', (event) => paid.push(event));
+  const app = express();
+  app.use(express.json(), (req, res, next) => { req.io = events; next(); });
+  app.use('/api/payments', payments);
+  const server = app.listen(0, '127.0.0.1');
+  t.after(() => server.close());
+  await once(server, 'listening');
+  const base = `http://127.0.0.1:${server.address().port}/api/payments`;
+  const init = new Map();
+  const results = new Map();
+  t.mock.method(axios, 'post', async (url, data) => {
+    assert.equal(url, 'https://api.chapa.co/v1/transaction/initialize');
+    init.set(data.tx_ref, data);
+    return { data: { status: 'success', data: { checkout_url: 'https://checkout.example.test/pay' } } };
+  });
+  t.mock.method(axios, 'get', async (url, config) => {
+    const ref = url.split('/').pop();
+    assert.equal(url, 'https://api.chapa.co/v1/transaction/verify/' + ref);
+    assert.equal(config.headers.Authorization, 'Bearer ' + process.env.CHAPA_SECRET_KEY);
+    const details = results.get(ref);
+    if (details instanceof Error) throw details;
+    return { data: { status: 'success', data: {
+      status: 'success', tx_ref: ref, amount: '656.00', currency: 'ETB', reference: 'verified',
+      ...details
+    } } };
+  });
+  async function checkout(order) {
+    const res = await fetch(base + '/initialize/' + order.id, {
+      method: 'POST', headers: { authorization: 'Bearer ' + token }
+    });
+    assert.equal(res.status, 200);
+    const data = await res.json();
+    assert.equal(data.demo, false);
+    assert.match(data.qrCode, /^data:image\/png/);
+    return data.txRef;
+  }
+  async function start(number) {
+    const order = await Order.create({ orderNumber: '#' + number, attendant: staff.id, totalAmount: 656 });
+    const ref = await checkout(order);
+    const payload = init.get(ref);
+    assert.equal(payload.callback_url, 'https://api.example.test/api/payments/callback/' + ref);
+    assert.ok(!('return_url' in payload));
+    return { order, ref };
+  }
+
+  await t.test('a lost callback still causes automatic confirmation without a button press', async () => {
+    const { order, ref } = await start(101);
+    const [event] = await once(events, 'order:paid', { signal: AbortSignal.timeout(12000) });
+    assert.equal(String(event.orderId), order.id);
+    assert.equal((await Order.findById(order.id)).status, 'PAID');
+    assert.equal((await Payment.findOne({ txRef: ref })).chapaReference, 'verified');
+  });
+
+  await t.test('Chapa callback, webhook and cashier verify converge on one paid notification', async () => {
+    const { order, ref } = await start(102);
+    assert.equal(await checkout(order), ref);
+    const callback = base + '/callback/' + ref + '?trx_ref=' + ref + '&status=success';
+    const responses = await Promise.all([
+      fetch(callback),
+      fetch(base + '/webhook', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ tx_ref: ref, status: 'success' }) }),
+      fetch(base + '/verify/' + ref, { headers: { authorization: 'Bearer ' + token } })
+    ]);
+    for (const response of responses) assert.equal(response.status, 200);
+    assert.deepEqual(await responses[0].json(), { success: true });
+    assert.equal((await responses[2].json()).order.status, 'PAID');
+    assert.equal((await fetch(callback)).status, 200);
+    assert.equal(paid.filter((e) => String(e.orderId) === order.id).length, 1);
+  });
+
+  await t.test('pending, timeout and mismatches remain unpaid until Chapa confirms the correct ticket', async () => {
+    const { order, ref } = await start(103);
+    const callback = base + '/callback?trx_ref=' + ref + '&status=success';
+    for (const [answer, expected] of [
+      [{ status: 'pending' }, 202], [new Error('timeout'), 503],
+      [{ amount: '600' }, 409], [{ currency: 'USD' }, 409], [{ tx_ref: 'other' }, 409]
+    ]) {
+      results.set(ref, answer);
+      assert.equal((await fetch(callback)).status, expected);
+      assert.equal((await Order.findById(order.id)).status, 'PAYMENT_PENDING');
+      assert.equal((await Payment.findOne({ txRef: ref })).status, 'PENDING');
+    }
+    results.delete(ref);
+    assert.equal((await fetch(callback)).status, 200);
+    assert.equal((await Order.findById(order.id)).status, 'PAID');
+  });
+
+  await t.test('reopening an earlier paid QR reconciles it instead of creating a second charge', async () => {
+    const { order, ref } = await start(105);
+    await Payment.updateOne({ txRef: ref }, { $set: { rawResponse: { data: { checkout_url: 'legacy' } } } });
+    const res = await fetch(base + '/initialize/' + order.id, {
+      method: 'POST', headers: { authorization: 'Bearer ' + token }
+    });
+    assert.equal(res.status, 409);
+    assert.equal((await Order.findById(order.id)).status, 'PAID');
+    assert.equal(await Payment.countDocuments({ order: order.id }), 1);
+  });
+
+  await t.test('a late notification cannot pay a cancelled order', async () => {
+    const { order, ref } = await start(104);
+    await Order.updateOne({ _id: order.id }, { status: 'CANCELLED' });
+    assert.equal((await fetch(base + '/callback/' + ref)).status, 409);
+    assert.equal((await Order.findById(order.id)).status, 'CANCELLED');
+  });
+});

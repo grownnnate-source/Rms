@@ -1,0 +1,107 @@
+import axios from 'axios';
+import Order from '../models/Order.js';
+import Payment from '../models/Payment.js';
+
+export const CHAPA_API_URL = 'https://api.chapa.co/v1';
+const inFlight = new Map();
+const watched = new Set();
+
+// A callback, webhook and cashier check can arrive together. Only Chapa's
+// authenticated verification response is evidence for a Chapa payment.
+export async function confirmPayment(txRef, io, simulate = false) {
+  const payment = await Payment.findOne({ txRef });
+  if (!payment) return { code: 404 };
+  if (payment.provider === 'demo') {
+    if (!simulate || process.env.RMS_DEMO_PAYMENTS !== 'true' || process.env.NODE_ENV === 'production') {
+      return { code: 400 };
+    }
+  } else if (payment.provider !== 'chapa') {
+    return { code: 400 };
+  }
+
+  if (!inFlight.has(txRef)) {
+    const work = verifyAndRecord(payment, io).finally(() => inFlight.delete(txRef));
+    inFlight.set(txRef, work);
+  }
+  return inFlight.get(txRef);
+}
+
+async function verifyAndRecord(payment, io) {
+  const { txRef, amount, currency, provider } = payment;
+  const match = { _id: payment.order, payment: payment._id, totalAmount: amount };
+  const current = await Order.findOne(match).select('status');
+  if (!current || !['PAYMENT_PENDING', 'PAID', 'COMPLETED'].includes(current.status)) {
+    return { code: 409 };
+  }
+  if (payment.status !== 'SUCCESS') {
+    if (current.status !== 'PAYMENT_PENDING') return { code: 409 };
+    let reference;
+    const demo = provider === 'demo';
+    if (demo) {
+      reference = `DEMO-${Date.now()}`;
+    } else {
+      let result;
+      try {
+        result = await axios.get(`${CHAPA_API_URL}/transaction/verify/${encodeURIComponent(txRef)}`, {
+          headers: { Authorization: `Bearer ${process.env.CHAPA_SECRET_KEY}` },
+          timeout: 8000
+        });
+      } catch (error) {
+        // Chapa may not know this reference until the customer completes checkout.
+        return { code: error.response?.status === 404 ? 202 : 503 };
+      }
+      const details = result.data?.data;
+      if (result.data?.status !== 'success' || details?.status !== 'success') {
+        return { code: 202 };
+      }
+      if (details.tx_ref !== txRef || details.currency !== currency ||
+          !['number', 'string'].includes(typeof details.amount) ||
+          Number(details.amount) !== amount || !(amount > 0)) {
+        return { code: 409 };
+      }
+      reference = details.reference || '';
+    }
+
+    await Payment.updateOne({ _id: payment._id, status: { $ne: 'SUCCESS' } }, {
+      $set: { status: 'SUCCESS', confirmedAt: new Date(), chapaReference: reference,
+        rawResponse: demo ? { simulated: true } : { reference, tx_ref: txRef, amount, currency } }
+    });
+  }
+
+  // Even across processes, only the winner publishes the transition. Replaying
+  // a verified payment also repairs an interrupted write between documents.
+  const updated = await Order.findOneAndUpdate(
+    { ...match, status: 'PAYMENT_PENDING' }, { $set: { status: 'PAID' } }, { new: true }
+  );
+  if (updated) {
+    io?.emit('order:paid', {
+      orderId: updated._id, orderNumber: updated.orderNumber, totalAmount: updated.totalAmount,
+      status: updated.status, paymentId: payment._id
+    });
+  }
+  const order = updated || await Order.findOne({ ...match, status: { $in: ['PAID', 'COMPLETED'] } });
+  if (!order) return { code: 409 };
+  await order.populate('attendant', 'name role');
+  return { code: 200, order, payment: await Payment.findById(payment._id).select('-rawResponse') };
+}
+
+// Short, bounded fallback for lost notifications. Never applies to cash or demo.
+export function watchCheckout(txRef, io) {
+  if (watched.has(txRef)) return;
+  watched.add(txRef);
+  const delays = [7000, 10000, 15000, 20000, 30000, 45000, 60000, 90000];
+  function schedule() {
+    const delay = delays.shift();
+    if (!delay) return watched.delete(txRef);
+    setTimeout(async () => {
+      try {
+        const { code } = await confirmPayment(txRef, io);
+        if (code !== 202 && code !== 503) return watched.delete(txRef);
+      } catch {
+        console.warn('Could not check pending checkout. Retrying if time remains.');
+      }
+      schedule();
+    }, delay).unref();
+  }
+  schedule();
+}
